@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 
 import '../routing/route_names.dart';
+import '../app/app_theme.dart';
 import '../state/session_provider.dart';
 import '../services/auth_service.dart';
 import '../app/app_cache_manager.dart';
@@ -68,6 +69,24 @@ class TopBar extends ConsumerWidget {
         ),
       ),
       actions: [
+        if (session.appDesign == AppDesign.v2)
+          IconButton(
+            tooltip: Theme.of(context).brightness == Brightness.dark
+                ? 'Light mode'
+                : 'Dark mode',
+            icon: Icon(Theme.of(context).brightness == Brightness.dark
+                ? Icons.light_mode_outlined
+                : Icons.dark_mode_outlined),
+            onPressed: () async {
+              final dark = Theme.of(context).brightness == Brightness.dark;
+              try {
+                await ref.read(sessionProvider).setAppearance(
+                    themeMode: dark ? ThemeMode.light : ThemeMode.dark);
+              } catch (_) {
+                // setAppearance already restored the previous look.
+              }
+            },
+          ),
         if (session.isAdmin) _adminButton(context),
         const NotificationBell(),
         Padding(

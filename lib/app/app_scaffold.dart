@@ -13,6 +13,7 @@ import 'package:evolution_portal/widgets/page_action_bar.dart'
     show pageActions, PageAction; // listen only
 import 'package:evolution_portal/widgets/bottom_nav.dart';
 import 'app_scroll_behavior.dart';
+import 'app_theme.dart';
 import '../data/models/catalog_update.dart';
 import '../state/catalog_update_provider.dart';
 import '../state/current_balance_provider.dart';
@@ -777,14 +778,16 @@ class _AppScaffoldState extends ConsumerState<AppScaffold> {
         final isHome =
             (Uri.tryParse(widget.location)?.path ?? widget.location) == R.home;
         // V2 on wide screens: side menu instead of the bottom bar.
-        final sideNav = useSideNav(
-            context, ref.watch(sessionProvider.select((s) => s.appDesign)));
+        final design = ref.watch(sessionProvider.select((s) => s.appDesign));
+        final sideNav = useSideNav(context, design);
 
         Widget buildNavStrip() {
           return ValueListenableBuilder<PageNavConfig?>(
             valueListenable: pageNav,
             builder: (context, cfg, _) {
               if (isHome) {
+                // V2 Home shows the currency chips inside its balance card.
+                if (design == AppDesign.v2) return const SizedBox.shrink();
                 return const CurrencyCardStrip(
                     showBack: false, showNext: false);
               }

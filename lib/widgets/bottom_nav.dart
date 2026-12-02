@@ -8,6 +8,7 @@ import '../state/current_balance_provider.dart';
 import '../state/page_refresh_provider.dart';
 import '../state/pending_orders_provider.dart';
 import '../state/session_provider.dart';
+import 'status_pill.dart';
 
 /// Width from which V2 swaps the bottom bar for a side menu.
 const double kSideNavMinWidth = 900;
@@ -103,8 +104,12 @@ class BottomNav extends ConsumerWidget {
       destinations: [
         for (var i = 0; i < _dests.length; i++)
           NavigationDestination(
-            icon: _navIcon(context, _dests[i].icon, i, pending),
-            selectedIcon: _navIcon(context, _dests[i].selected, i, pending),
+            icon: _navIcon(context,
+                v2 && i == 2 ? Icons.account_balance_wallet_outlined : _dests[i].icon,
+                i, pending),
+            selectedIcon: _navIcon(context,
+                v2 && i == 2 ? Icons.account_balance_wallet : _dests[i].selected,
+                i, pending),
             label: v2 ? _dests[i].v2Label : _dests[i].v1Label,
             tooltip: pending > 0 && i == 1
                 ? '${_dests[i].tooltip} · $pending processing'
@@ -145,33 +150,85 @@ class BottomNav extends ConsumerWidget {
   }
 }
 
-/// V2 on wide screens: the same four destinations as a labelled side menu.
+/// V2 on wide screens: labelled side menu — Home, Activity (with a "N live"
+/// pill while orders are processing), Wallet, Profile, Refresh.
 class SideNav extends ConsumerWidget {
   final String location;
   const SideNav({super.key, required this.location});
 
+  static int? _sideIndexFor(String loc) {
+    if (loc.startsWith(R.accountProfile)) return 3;
+    return _indexFor(loc);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final idx = _indexFor(location);
+    final idx = _sideIndexFor(location);
     final pending = ref.watch(pendingOrdersProvider.select((s) => s.count));
+    final ac = AppColors.of(context);
+
+    void onSelect(int i) {
+      switch (i) {
+        case 3:
+          if (idx != 3) context.go(R.accountProfile);
+          return;
+        case 4:
+          _onSelect(context, ref, 3, idx); // Refresh
+          return;
+        default:
+          _onSelect(context, ref, i, idx);
+      }
+    }
+
+    Widget label(String text, {bool live = false}) {
+      if (!live || pending <= 0) return Text(text);
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(text),
+          const SizedBox(width: 8),
+          StatusPill(status: '$pending live', color: ac.pending),
+        ],
+      );
+    }
+
     return DecoratedBox(
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
-        border: Border(right: BorderSide(color: AppColors.of(context).border)),
+        border: Border(right: BorderSide(color: ac.border)),
       ),
       child: NavigationRail(
         extended: true,
-        minExtendedWidth: 200,
+        minExtendedWidth: 210,
         backgroundColor: Colors.transparent,
         selectedIndex: idx,
-        onDestinationSelected: (i) => _onSelect(context, ref, i, idx),
+        onDestinationSelected: onSelect,
         destinations: [
-          for (var i = 0; i < _dests.length; i++)
-            NavigationRailDestination(
-              icon: _navIcon(context, _dests[i].icon, i, pending),
-              selectedIcon: _navIcon(context, _dests[i].selected, i, pending),
-              label: Text(_dests[i].v2Label),
-            ),
+          NavigationRailDestination(
+            icon: const Icon(Icons.home_outlined),
+            selectedIcon: const Icon(Icons.home),
+            label: label('Home'),
+          ),
+          NavigationRailDestination(
+            icon: const Icon(Icons.receipt_long_outlined),
+            selectedIcon: const Icon(Icons.receipt_long),
+            label: label('Activity', live: true),
+          ),
+          NavigationRailDestination(
+            icon: const Icon(Icons.account_balance_wallet_outlined),
+            selectedIcon: const Icon(Icons.account_balance_wallet),
+            label: label('Wallet'),
+          ),
+          NavigationRailDestination(
+            icon: const Icon(Icons.person_outline),
+            selectedIcon: const Icon(Icons.person),
+            label: label('Profile'),
+          ),
+          NavigationRailDestination(
+            icon: const Icon(Icons.refresh_outlined),
+            selectedIcon: const Icon(Icons.refresh),
+            label: label('Refresh'),
+          ),
         ],
       ),
     );
