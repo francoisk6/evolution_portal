@@ -11,6 +11,7 @@ import '../../services/user_brand_profit_service.dart';
 import '../../state/session_provider.dart';
 import '../../utils/file_download.dart';
 import '../../utils/money_format.dart';
+import '../../app/app_theme.dart';
 import '../../widgets/page_action_bar.dart' show PageAction, PageActions;
 
 class _ComboBoxOption<T> {
@@ -137,7 +138,7 @@ class _SearchableDropdownField<T> extends StatelessWidget {
                             ),
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: Colors.grey.shade300),
+                              border: Border.all(color: AppColors.of(context).border),
                             ),
                             child: Row(
                               children: [
@@ -164,7 +165,7 @@ class _SearchableDropdownField<T> extends StatelessWidget {
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: Colors.grey.shade300),
+                            border: Border.all(color: AppColors.of(context).border),
                           ),
                           child: filtered.isEmpty
                               ? const Center(
@@ -182,7 +183,7 @@ class _SearchableDropdownField<T> extends StatelessWidget {
                                     itemCount: filtered.length,
                                     separatorBuilder: (_, __) => Divider(
                                       height: 1,
-                                      color: Colors.grey.shade200,
+                                      color: AppColors.of(context).border,
                                     ),
                                     itemBuilder: (context, index) {
                                       final option = filtered[index];
@@ -459,7 +460,7 @@ class _SearchableMultiSelectField<T> extends StatelessWidget {
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: Colors.grey.shade300),
+                            border: Border.all(color: AppColors.of(context).border),
                           ),
                           child: filtered.isEmpty
                               ? const Center(
@@ -477,7 +478,7 @@ class _SearchableMultiSelectField<T> extends StatelessWidget {
                                     itemCount: filtered.length,
                                     separatorBuilder: (_, __) => Divider(
                                       height: 1,
-                                      color: Colors.grey.shade200,
+                                      color: AppColors.of(context).border,
                                     ),
                                     itemBuilder: (context, index) {
                                       final option = filtered[index];
@@ -661,8 +662,8 @@ class _UserBrandProfitPageState extends ConsumerState<UserBrandProfitPage> {
     super.dispose();
   }
 
-  Color get _fg => const Color(0xFF1F2937);
-  Color get _fgSoft => const Color(0xFF6B7280);
+  Color get _fg => Theme.of(context).colorScheme.onSurface;
+  Color get _fgSoft => AppColors.of(context).muted;
 
   Future<void> _bootstrap() async {
     if (!ref.read(sessionProvider).isAdmin) return;
@@ -1368,7 +1369,7 @@ class _UserBrandProfitPageState extends ConsumerState<UserBrandProfitPage> {
                             'Managed by pricing group "${detail.pricingGroupName}". Percentage edits here are '
                             'overwritten the next time the group is applied - exclude this brand in the group '
                             'to keep a special price.',
-                            style: const TextStyle(fontSize: 12, color: Color(0xFFB45309)),
+                            style: TextStyle(fontSize: 12, color: AppColors.of(context).pending),
                           ),
                         ),
                       const SizedBox(height: 12),
@@ -1483,10 +1484,10 @@ class _UserBrandProfitPageState extends ConsumerState<UserBrandProfitPage> {
   Widget _sectionCard({required Widget child}) {
     return Card(
       elevation: 0,
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.grey.shade300),
+        side: BorderSide(color: AppColors.of(context).border),
       ),
       child: child,
     );
@@ -1607,9 +1608,9 @@ class _UserBrandProfitPageState extends ConsumerState<UserBrandProfitPage> {
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: Colors.grey.withValues(alpha: .06),
+          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: .06),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.grey.withValues(alpha: .20)),
+          border: Border.all(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: .20)),
         ),
         child: Text(
           'Showing all user-brand profit overrides',
@@ -1626,9 +1627,9 @@ class _UserBrandProfitPageState extends ConsumerState<UserBrandProfitPage> {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(
-        color: Colors.blue.withValues(alpha: .06),
+        color: Theme.of(context).colorScheme.primary.withValues(alpha: .06),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.blue.withValues(alpha: .18)),
+        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: .18)),
       ),
       child: Wrap(
         spacing: 8,
@@ -1646,9 +1647,9 @@ class _UserBrandProfitPageState extends ConsumerState<UserBrandProfitPage> {
             (chip) => Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: Theme.of(context).colorScheme.surface,
                 borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: Colors.blue.withValues(alpha: .18)),
+                border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: .18)),
               ),
               child: Text(
                 chip,
@@ -1705,16 +1706,16 @@ class _UserBrandProfitPageState extends ConsumerState<UserBrandProfitPage> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
-                        color: Colors.red.withValues(alpha: .06),
+                        color: AppColors.of(context).failed.withValues(alpha: .06),
                         borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: Colors.red.withValues(alpha: .18)),
+                        border: Border.all(color: AppColors.of(context).failed.withValues(alpha: .18)),
                       ),
                       child: Text(
                         'Target: ${_targetLabel()}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w800,
-                          color: Color(0xFFD32F2F),
+                          color: AppColors.of(context).failed,
                         ),
                       ),
                     ),
@@ -2007,7 +2008,7 @@ class _UserBrandProfitPageState extends ConsumerState<UserBrandProfitPage> {
                 padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.grey.shade300),
+                  border: Border.all(color: AppColors.of(context).border),
                 ),
                 child: const Text(
                   'No overrides found for the current filters.',
@@ -2064,11 +2065,11 @@ class _UserBrandProfitPageState extends ConsumerState<UserBrandProfitPage> {
 
     return Card(
       elevation: 0,
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.surface,
       margin: const EdgeInsets.only(bottom: 8),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.grey.shade300),
+        side: BorderSide(color: AppColors.of(context).border),
       ),
       child: IntrinsicHeight(
         child: Row(
@@ -2076,7 +2077,7 @@ class _UserBrandProfitPageState extends ConsumerState<UserBrandProfitPage> {
           children: [
             _UserBrandProfitStatusRail(
               label: item.deactivated ? 'OFF' : 'ON',
-              color: _userBrandProfitStatusColor(item.deactivated),
+              color: _userBrandProfitStatusColor(context, item.deactivated),
             ),
             Expanded(
               child: Padding(
@@ -2134,7 +2135,7 @@ class _UserBrandProfitPageState extends ConsumerState<UserBrandProfitPage> {
                           value: (item.brand?.currency ?? '').isNotEmpty
                               ? item.brand!.currency!
                               : '-',
-                          color: const Color(0xFF2563EB),
+                          color: Theme.of(context).colorScheme.primary,
                         ),
                       ],
                     ),
@@ -2146,45 +2147,45 @@ class _UserBrandProfitPageState extends ConsumerState<UserBrandProfitPage> {
                         _UserBrandProfitMetaChip(
                           label: 'Cost',
                           value: _displayCostPrice(item),
-                          textColor: const Color(0xFFD32F2F),
-                          borderColor: const Color(0xFFD32F2F),
+                          textColor: AppColors.of(context).failed,
+                          borderColor: AppColors.of(context).failed,
                         ),
                         _UserBrandProfitMetaChip(
                           label: 'Profit %',
                           value: item.profitPercentage,
-                          textColor: const Color(0xFF1E7E34),
-                          borderColor: const Color(0xFF1E7E34),
+                          textColor: AppColors.of(context).success,
+                          borderColor: AppColors.of(context).success,
                         ),
                         _UserBrandProfitMetaChip(
                           label: 'Dealer',
                           value: _displayDealerPrice(item),
-                          textColor: const Color(0xFFD32F2F),
-                          borderColor: const Color(0xFFD32F2F),
+                          textColor: AppColors.of(context).failed,
+                          borderColor: AppColors.of(context).failed,
                         ),
                         _UserBrandProfitMetaChip(
                           label: 'Selling %',
                           value: item.sellingProfitPercentage,
-                          textColor: const Color(0xFF1E7E34),
-                          borderColor: const Color(0xFF1E7E34),
+                          textColor: AppColors.of(context).success,
+                          borderColor: AppColors.of(context).success,
                         ),
                         _UserBrandProfitMetaChip(
                           label: 'Customer',
                           value: _displaySellingPrice(item),
-                          textColor: const Color(0xFFD32F2F),
-                          borderColor: const Color(0xFFD32F2F),
+                          textColor: AppColors.of(context).failed,
+                          borderColor: AppColors.of(context).failed,
                         ),
                         _UserBrandProfitMetaChip(
                           label: 'Status',
                           value: item.deactivated ? 'Deactivated' : 'Active',
-                          textColor: _userBrandProfitStatusColor(item.deactivated),
-                          borderColor: _userBrandProfitStatusColor(item.deactivated),
+                          textColor: _userBrandProfitStatusColor(context, item.deactivated),
+                          borderColor: _userBrandProfitStatusColor(context, item.deactivated),
                         ),
                         if (item.pricingGroupName != null)
                           _UserBrandProfitMetaChip(
                             label: 'Group',
                             value: item.pricingGroupName!,
-                            textColor: const Color(0xFF2563EB),
-                            borderColor: const Color(0xFF2563EB),
+                            textColor: Theme.of(context).colorScheme.primary,
+                            borderColor: Theme.of(context).colorScheme.primary,
                           ),
                       ],
                     ),
@@ -2276,10 +2277,10 @@ class _UserBrandProfitPageState extends ConsumerState<UserBrandProfitPage> {
         width: 90,
         align: TextAlign.right,
         cell: (e) => _displayCostPrice(e),
-        cellStyle: (_) => const TextStyle(
+        cellStyle: (_) => TextStyle(
           fontSize: 11.5,
           fontWeight: FontWeight.w700,
-          color: Color(0xFF374151),
+          color: Theme.of(context).colorScheme.onSurface,
           height: 1.15,
         ),
       ),
@@ -2289,10 +2290,10 @@ class _UserBrandProfitPageState extends ConsumerState<UserBrandProfitPage> {
         width: 84,
         align: TextAlign.right,
         cell: (e) => e.profitPercentage,
-        cellStyle: (_) => const TextStyle(
+        cellStyle: (_) => TextStyle(
           fontSize: 11.5,
           fontWeight: FontWeight.w900,
-          color: Color(0xFF1E7E34),
+          color: AppColors.of(context).success,
           height: 1.15,
         ),
       ),
@@ -2302,10 +2303,10 @@ class _UserBrandProfitPageState extends ConsumerState<UserBrandProfitPage> {
         width: 90,
         align: TextAlign.right,
         cell: (e) => _displayDealerPrice(e),
-        cellStyle: (_) => const TextStyle(
+        cellStyle: (_) => TextStyle(
           fontSize: 11.5,
           fontWeight: FontWeight.w700,
-          color: Color(0xFF374151),
+          color: Theme.of(context).colorScheme.onSurface,
           height: 1.15,
         ),
       ),
@@ -2315,10 +2316,10 @@ class _UserBrandProfitPageState extends ConsumerState<UserBrandProfitPage> {
         width: 84,
         align: TextAlign.right,
         cell: (e) => e.sellingProfitPercentage,
-        cellStyle: (_) => const TextStyle(
+        cellStyle: (_) => TextStyle(
           fontSize: 11.5,
           fontWeight: FontWeight.w900,
-          color: Color(0xFF1E7E34),
+          color: AppColors.of(context).success,
           height: 1.15,
         ),
       ),
@@ -2328,10 +2329,10 @@ class _UserBrandProfitPageState extends ConsumerState<UserBrandProfitPage> {
         width: 90,
         align: TextAlign.right,
         cell: (e) => _displaySellingPrice(e),
-        cellStyle: (_) => const TextStyle(
+        cellStyle: (_) => TextStyle(
           fontSize: 11.5,
           fontWeight: FontWeight.w700,
-          color: Color(0xFF374151),
+          color: Theme.of(context).colorScheme.onSurface,
           height: 1.15,
         ),
       ),
@@ -2341,10 +2342,10 @@ class _UserBrandProfitPageState extends ConsumerState<UserBrandProfitPage> {
         width: 72,
         align: TextAlign.center,
         cell: (e) => e.brand?.currency ?? '-',
-        cellStyle: (_) => const TextStyle(
+        cellStyle: (_) => TextStyle(
           fontSize: 11.3,
           fontWeight: FontWeight.w800,
-          color: Color(0xFF2563EB),
+          color: Theme.of(context).colorScheme.primary,
           height: 1.15,
         ),
       ),
@@ -2357,7 +2358,7 @@ class _UserBrandProfitPageState extends ConsumerState<UserBrandProfitPage> {
         cellStyle: (e) => TextStyle(
           fontSize: 11.3,
           fontWeight: FontWeight.w800,
-          color: _userBrandProfitStatusColor(e.deactivated),
+          color: _userBrandProfitStatusColor(context, e.deactivated),
           height: 1.15,
         ),
       ),
@@ -2390,9 +2391,9 @@ class _UserBrandProfitPageState extends ConsumerState<UserBrandProfitPage> {
     final tableH = math.min(math.max(items.length * 46.0 + 44.0, 220.0), 460.0);
 
     Widget headerRow() {
-      const headerRed = Color(0xFFD32F2F);
-      const headerBg = Color(0xFFFFF2F2);
-      final border = Colors.red.withValues(alpha: .25);
+      final headerRed = AppColors.of(context).failed;
+      final headerBg = AppColors.of(context).failedBg;
+      final border = AppColors.of(context).failed.withValues(alpha: .25);
 
       return Container(
         width: tableW,
@@ -2418,7 +2419,7 @@ class _UserBrandProfitPageState extends ConsumerState<UserBrandProfitPage> {
                         c.label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: headerRed,
                           fontWeight: FontWeight.w900,
                           fontSize: 8.6,
@@ -2438,7 +2439,7 @@ class _UserBrandProfitPageState extends ConsumerState<UserBrandProfitPage> {
                 child: Text(
                   c.label,
                   textAlign: c.align,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: headerRed,
                     fontWeight: FontWeight.w900,
                     fontSize: 10.2,
@@ -2453,9 +2454,9 @@ class _UserBrandProfitPageState extends ConsumerState<UserBrandProfitPage> {
     }
 
     Widget row(UserBrandProfitItem item, int index) {
-      final border = Colors.red.withValues(alpha: .16);
-      final statusColor = _userBrandProfitStatusColor(item.deactivated);
-      final zebra = index.isEven ? Colors.white : Colors.grey.withValues(alpha: .028);
+      final border = AppColors.of(context).failed.withValues(alpha: .16);
+      final statusColor = _userBrandProfitStatusColor(context, item.deactivated);
+      final zebra = index.isEven ? Theme.of(context).colorScheme.surface : Theme.of(context).colorScheme.onSurface.withValues(alpha: .028);
 
       return Container(
         width: tableW,
@@ -2559,9 +2560,9 @@ class _UserBrandProfitPageState extends ConsumerState<UserBrandProfitPage> {
           height: tableH,
           child: Container(
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: Theme.of(context).colorScheme.surface,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.red.withValues(alpha: .20)),
+              border: Border.all(color: AppColors.of(context).failed.withValues(alpha: .20)),
             ),
             clipBehavior: Clip.antiAlias,
             child: Column(
@@ -2708,8 +2709,8 @@ class _UserBrandProfitPageState extends ConsumerState<UserBrandProfitPage> {
   }
 }
 
-Color _userBrandProfitStatusColor(bool deactivated) {
-  return deactivated ? const Color(0xFFD32F2F) : const Color(0xFF1E7E34);
+Color _userBrandProfitStatusColor(BuildContext context, bool deactivated) {
+  return deactivated ? AppColors.of(context).failed : AppColors.of(context).success;
 }
 
 class _UserBrandProfitGridCol {
@@ -2796,10 +2797,10 @@ class _UserBrandProfitValuePill extends StatelessWidget {
         children: [
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 10.5,
               fontWeight: FontWeight.w800,
-              color: Color(0xFFD32F2F),
+              color: AppColors.of(context).failed,
             ),
           ),
           const SizedBox(height: 3),
