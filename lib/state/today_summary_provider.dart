@@ -1,0 +1,98 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../services/api_service.dart';
+import '../utils/money_format.dart';
+import 'pending_orders_provider.dart';
+import 'session_provider.dart';
+
+class TodayCurrency {
+  final String currency;
+  final int count;
+  final double customer;
+
+  /// Null when the server hides dealer price / profit for this user.
+  final double? profit;
+
+  const TodayCurrency({
+    required this.currency,
+    required this.count,
+    required this.customer,
+    this.profit,
+  });
+}
+
+class TodaySummary {
+  final int count;
+  final int processing;
+  final List<TodayCurrency> currencies;
+  const TodaySummary({
+    required this.count,
+    required this.processing,
+    required this.currencies,
+  });
+
+  factory TodaySummary.fromJson(Map<String, dynamic> m) {
+    int i(dynamic v) => int.tryParse('${v ?? 0}') ?? 0;
+    final list = <TodayCurrency>[];
+    final raw = m['currencies'];
+    if (raw is List) {
+      for (final c in raw) {
+        if (c is! Map) continue;
+        final code = '${c['currency'] ?? ''}'.trim();
+        if (code.isEmpty) continue;
+        list.add(TodayCurrency(
+          currency: code,
+          count: i(c['count']),
+          customer: MoneyFormat.tryParse('${c['customer_price'] ?? 0}') ?? 0,
+          profit: c['d_profit'] == null
+              ? null
+              : MoneyFormat.tryParse('${c['d_profit']}'),
+        ));
+      }
+    }
+    return TodaySummary(
+      count: i(m['count']),
+      processing: i(m['processing']),
+      currencies: list,
+    );
+  }
+}
+
+/// Today's completed sales for the V2 Home card. Loaded on demand (Home open,
+/// Refresh) and again whenever a tracked order finishes; no polling of its
+/// own. `null` = not available (logged out, offline or an older backend
+/// without the endpoint) and the card is simply not shown.
+class TodaySummaryNotifier extends StateNotifier<TodaySummary?> {
+  TodaySummaryNotifier(this._ref) : super(null) {
+    _ref.listen<bool>(sessionProvider.select((s) => s.loggedIn), (prev, next) {
+      if (!next) state = null;
+    });
+    _ref.listen<int>(pendingOrdersProvider.select((s) => s.settledSeq),
+        (prev, next) {
+      if (prev != null && next != prev) refresh();
+    });
+  }
+
+  final Ref _ref;
+  bool _busy = false;
+
+  Future<void> refresh() async {
+    if (_busy) return;
+    _busy = true;
+    try {
+      final m = await ApiService.instance.getTransactionsToday();
+      final data = m['data'] is Map<String, dynamic>
+          ? m['data'] as Map<String, dynamic>
+          : m;
+      if (mounted) state = TodaySummary.fromJson(data);
+    } catch (_) {
+      // Keep whatever was shown; first-load failure leaves the card hidden.
+    } finally {
+      _busy = false;
+    }
+  }
+}
+
+final todaySummaryProvider =
+    StateNotifierProvider<TodaySummaryNotifier, TodaySummary?>(
+        (ref) => TodaySummaryNotifier(ref));

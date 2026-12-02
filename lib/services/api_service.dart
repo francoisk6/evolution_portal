@@ -1850,6 +1850,17 @@ class ApiService {
     return _getJsonMap(url, auth: true);
   }
 
+  /// GET /api/account/transactions/today/
+  ///
+  /// Today's completed sales for the Home card:
+  /// { date, count, processing, currencies: [{currency, count,
+  ///   customer_price, dealer_price?, d_profit?}] }. Throws on an older
+  /// backend without the endpoint (callers hide the card).
+  Future<Map<String, dynamic>> getTransactionsToday() async {
+    final url = Uri.parse('${AppEnv.base}account/transactions/today/');
+    return _getJsonMap(url, auth: true);
+  }
+
   /// GET /api/account/transactions/<id>/
   Future<Map<String, dynamic>> getTransactionDetail({
     required int id,

@@ -20,6 +20,9 @@ import '../../app/app_scroll_behavior.dart';
 import '../../widgets/history_text_field.dart';
 import '../../app/app_theme.dart';
 import '../../state/session_provider.dart';
+import '../../state/today_summary_provider.dart';
+import '../../utils/money_format.dart';
+import '../../widgets/status_pill.dart';
 
 // Device-local list of recently opened brand groups (V2 "Recent" row).
 const _kRecentDetails = 'home.recent_details';
@@ -142,7 +145,14 @@ class _HomePageState extends ConsumerState<HomePage> {
       ref.read(onlineCustomerInfoProvider.notifier).state = null;
       ref.read(groupsProvider.notifier).refresh(force: false);
       ref.read(productsWithoutGroupsProvider.notifier).refresh(force: false);
+      _refreshToday();
     });
+  }
+
+  /// V2 only: today's sales card (one light request; V1 never asks).
+  void _refreshToday() {
+    if (ref.read(sessionProvider).appDesign != AppDesign.v2) return;
+    ref.read(todaySummaryProvider.notifier).refresh();
   }
 
   @override
@@ -157,6 +167,11 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    // Switched to V2 while on Home: load the today card now.
+    ref.listen<AppDesign>(sessionProvider.select((s) => s.appDesign),
+        (prev, next) {
+      if (prev != next && next == AppDesign.v2) _refreshToday();
+    });
     ref.listen<int>(pageRefreshPulseProvider, (prev, next) {
       if (prev == next) return;
       final route = ModalRoute.of(context);
@@ -165,6 +180,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         ref.read(groupsProvider.notifier).refresh(force: true);
         ref.read(productsWithoutGroupsProvider.notifier).refresh(force: true);
+        _refreshToday();
       });
     });
 
@@ -186,6 +202,7 @@ class _HomePageState extends ConsumerState<HomePage> {
               if (v2)
                 _V2Greeting(
                     name: ref.watch(sessionProvider.select((s) => s.username))),
+              if (v2) const _V2TodayCard(),
               // ===== Search row (visual only for now) =====
               if (v2) _v2Search() else Padding(
                 padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
@@ -1050,6 +1067,86 @@ class _V2Tile extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// V2 Home: today's completed sales (and how many are still processing).
+/// Hidden until the summary has loaded, and on backends without it.
+class _V2TodayCard extends ConsumerWidget {
+  const _V2TodayCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(todaySummaryProvider);
+    if (t == null) return const SizedBox.shrink();
+    final hideProfit = ref.watch(sessionProvider.select((s) => s.hideDealerPrice));
+    final cs = Theme.of(context).colorScheme;
+    final ac = AppColors.of(context);
+    final text = Theme.of(context).textTheme;
+
+    String money(double v, String cur) =>
+        '$cur ${MoneyFormat.format(v, currencyCode: cur)}';
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(
+        color: ac.softSurface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: cs.primary.withValues(alpha: .18)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Today', style: text.bodySmall?.copyWith(color: ac.muted)),
+                    const SizedBox(height: 2),
+                    Text(
+                      t.count == 0
+                          ? 'No sales yet'
+                          : '${t.count} ${t.count == 1 ? 'sale' : 'sales'}',
+                      style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                  ],
+                ),
+              ),
+              if (t.processing > 0)
+                InkWell(
+                  borderRadius: BorderRadius.circular(999),
+                  onTap: () => context.go(R.transactions),
+                  child: StatusPill(
+                    status: '${t.processing} processing',
+                    color: ac.pending,
+                  ),
+                ),
+            ],
+          ),
+          for (final c in t.currencies) ...[
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 10,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  money(c.customer, c.currency),
+                  style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                if (!hideProfit && c.profit != null)
+                  Text(
+                    'profit ${money(c.profit!, c.currency)}',
+                    style: text.bodySmall?.copyWith(color: ac.success),
+                  ),
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }
