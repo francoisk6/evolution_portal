@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../routing/route_names.dart';
 import '../../services/api_service.dart';
+import '../../app/app_theme.dart';
 
 class MaintenanceGate extends StatelessWidget {
   const MaintenanceGate({super.key});
@@ -89,7 +90,7 @@ class _MaintenanceOverlayState extends State<_MaintenanceOverlay> {
               elevation: 0,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
-                side: const BorderSide(color: Color(0xFFE4E6E8)),
+                side: BorderSide(color: AppColors.of(context).border),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(28),
@@ -118,7 +119,7 @@ class _MaintenanceOverlayState extends State<_MaintenanceOverlay> {
                     Text(
                       'نحن نقوم بصيانة سريعة للنظام',
                       style: theme.textTheme.titleMedium?.copyWith(
-                        color: Color(0xFF1E88E5),
+                        color: Theme.of(context).colorScheme.primary,
                         fontWeight: FontWeight.w600,
                       ),
                       textDirection: TextDirection.rtl,
@@ -143,7 +144,8 @@ class _MaintenanceOverlayState extends State<_MaintenanceOverlay> {
                                   context.go(R.home);
                                 },
                           style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFF1A1A1A),
+                            backgroundColor: Theme.of(context).colorScheme.onSurface,
+                            foregroundColor: Theme.of(context).colorScheme.surface,
                           ),
                           child: const Text('Try Home'),
                         ),
@@ -168,14 +170,14 @@ class _MaintenanceOverlayState extends State<_MaintenanceOverlay> {
                       TextSpan(
                         text: 'Need help? Contact us at ',
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: Colors.grey.shade600,
+                          color: AppColors.of(context).muted,
                         ),
                         children: [
                           TextSpan(
                             text: 'evolutionportale@gmail.com',
                             style: TextStyle(
                               fontWeight: FontWeight.w600,
-                              color: Colors.grey.shade800,
+                              color: Theme.of(context).colorScheme.onSurface,
                             ),
                           ),
                           const TextSpan(text: '.'),
@@ -205,7 +207,7 @@ class _CountdownBox extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        border: Border.all(color: const Color(0xFFE4E6E8)),
+        border: Border.all(color: AppColors.of(context).border),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
@@ -249,8 +251,8 @@ class _LabelChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: const Color(0xFFDDE1E4)),
+        color: Theme.of(context).colorScheme.surface,
+        border: Border.all(color: AppColors.of(context).border),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
@@ -300,7 +302,7 @@ class _SpinIconState extends State<_SpinIcon>
   Widget build(BuildContext context) {
     return RotationTransition(
       turns: _ctrl,
-      child: Icon(Icons.autorenew, size: 13, color: Colors.grey.shade700),
+      child: Icon(Icons.autorenew, size: 13, color: AppColors.of(context).muted),
     );
   }
 }
@@ -340,8 +342,8 @@ class _PulseDotState extends State<_PulseDot>
       child: Container(
         width: 10,
         height: 10,
-        decoration: const BoxDecoration(
-          color: Colors.green,
+        decoration: BoxDecoration(
+          color: AppColors.of(context).success,
           shape: BoxShape.circle,
         ),
       ),
