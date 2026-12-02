@@ -195,6 +195,12 @@ class TransactionHistoryNotifier extends StateNotifier<TransactionHistoryState> 
     } catch (_) {
       return;
     }
+    applyStatuses(fresh);
+  }
+
+  /// Patches loaded rows whose status changed (also fed by the app-wide
+  /// pending-orders tracker). Rows not loaded are ignored.
+  void applyStatuses(Map<int, String> fresh) {
     if (!mounted || fresh.isEmpty) return;
 
     var changed = false;

@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../data/models/online_purchase_order.dart';
 import '../../routing/route_names.dart';
 import '../../services/api_service.dart';
+import '../../state/pending_orders_provider.dart';
 import '../../state/current_balance_provider.dart';
 import '../../state/currency_provider.dart';
 import '../../state/online_brand_selection_provider.dart';
@@ -1303,6 +1304,16 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
           params: params,
           criteriaInfo: crit.isEmpty ? null : crit,
         );
+      }
+
+      // Still processing → follow it live (badge + toast when it settles).
+      final placed = resp.transaction;
+      if (placed != null) {
+        ref.read(pendingOrdersProvider.notifier).track(
+              placed.id,
+              placed.status,
+              label: placed.clientnumber,
+            );
       }
 
       // Refresh current-balance ASAP.

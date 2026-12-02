@@ -6,6 +6,7 @@ import '../app/app_theme.dart';
 import '../routing/route_names.dart';
 import '../state/current_balance_provider.dart';
 import '../state/page_refresh_provider.dart';
+import '../state/pending_orders_provider.dart';
 import '../state/session_provider.dart';
 
 /// Width from which V2 swaps the bottom bar for a side menu.
@@ -62,6 +63,19 @@ const _dests = [
   _Dest(Icons.refresh_outlined, Icons.refresh, 'Refresh', 'Refresh', 'Refresh'),
 ];
 
+/// Icon with a soft pending-orders count (index 1 = transactions tab only).
+Widget _navIcon(BuildContext context, IconData icon, int index, int pending) {
+  final child = Icon(icon);
+  if (index != 1 || pending <= 0) return child;
+  final ac = AppColors.of(context);
+  return Badge(
+    label: Text(pending > 99 ? '99+' : '$pending'),
+    backgroundColor: ac.pendingBg,
+    textColor: ac.pending,
+    child: child,
+  );
+}
+
 class BottomNav extends ConsumerWidget {
   final String location;
   const BottomNav({super.key, required this.location});
@@ -76,6 +90,7 @@ class BottomNav extends ConsumerWidget {
         AppDesign.v2;
     final idx = _indexFor(location);
     final selectedIndex = idx ?? 0;
+    final pending = ref.watch(pendingOrdersProvider.select((s) => s.count));
 
     final nav = NavigationBar(
       height: v2 ? _v2Height : _v1Height,
@@ -86,12 +101,14 @@ class BottomNav extends ConsumerWidget {
           : NavigationDestinationLabelBehavior.alwaysHide,
       onDestinationSelected: (i) => _onSelect(context, ref, i, idx),
       destinations: [
-        for (final d in _dests)
+        for (var i = 0; i < _dests.length; i++)
           NavigationDestination(
-            icon: Icon(d.icon),
-            selectedIcon: Icon(d.selected),
-            label: v2 ? d.v2Label : d.v1Label,
-            tooltip: d.tooltip,
+            icon: _navIcon(context, _dests[i].icon, i, pending),
+            selectedIcon: _navIcon(context, _dests[i].selected, i, pending),
+            label: v2 ? _dests[i].v2Label : _dests[i].v1Label,
+            tooltip: pending > 0 && i == 1
+                ? '${_dests[i].tooltip} · $pending processing'
+                : _dests[i].tooltip,
           ),
       ],
     );
@@ -136,6 +153,7 @@ class SideNav extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final idx = _indexFor(location);
+    final pending = ref.watch(pendingOrdersProvider.select((s) => s.count));
     return DecoratedBox(
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
@@ -148,11 +166,11 @@ class SideNav extends ConsumerWidget {
         selectedIndex: idx,
         onDestinationSelected: (i) => _onSelect(context, ref, i, idx),
         destinations: [
-          for (final d in _dests)
+          for (var i = 0; i < _dests.length; i++)
             NavigationRailDestination(
-              icon: Icon(d.icon),
-              selectedIcon: Icon(d.selected),
-              label: Text(d.v2Label),
+              icon: _navIcon(context, _dests[i].icon, i, pending),
+              selectedIcon: _navIcon(context, _dests[i].selected, i, pending),
+              label: Text(_dests[i].v2Label),
             ),
         ],
       ),

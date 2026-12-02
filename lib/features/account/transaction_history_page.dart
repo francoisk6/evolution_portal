@@ -11,6 +11,7 @@ import 'package:intl/intl.dart';
 import '../../data/models/transaction_history.dart';
 import '../../services/api_service.dart';
 import '../../services/transaction_service.dart';
+import '../../state/pending_orders_provider.dart';
 import '../../state/transaction_history_provider.dart';
 import '../../state/session_provider.dart';
 import '../../state/page_refresh_provider.dart';
@@ -359,27 +360,27 @@ class _TransactionHistoryPageState
 
     Future.microtask(
         () => ref.read(transactionHistoryProvider.notifier).refresh());
-
-    _statusTimer =
-        Timer.periodic(_statusRefreshEvery, (_) => _refreshInProgressStatuses());
   }
 
-  // Rows still in progress (wait / pending / initiated) get their status
-  // re-read in place while this page is on screen. No-op when none are.
-  static const _statusRefreshEvery = Duration(seconds: 60);
-  Timer? _statusTimer;
-
-  void _refreshInProgressStatuses() {
-    if (!mounted) return;
-    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
-    final notifier = ref.read(transactionHistoryProvider.notifier);
-    if (!notifier.hasInProgressItems) return;
-    notifier.refreshInProgressStatuses();
+  // Rows still in progress (wait / pending / initiated) are handed to the
+  // app-wide pending-orders tracker, which re-reads their status and patches
+  // them in place (10 s, then 30 s; nothing when none are pending).
+  void _trackInProgress(TransactionHistoryState st) {
+    final tracker = ref.read(pendingOrdersProvider.notifier);
+    for (final e in st.items) {
+      if (!isInProgressStatus(e.status)) continue;
+      final number = e.client.number.trim();
+      tracker.track(
+        e.id,
+        e.status,
+        label: number.isNotEmpty ? number : e.context.brandLabel,
+        placedAt: e.ts,
+      );
+    }
   }
 
   @override
   void dispose() {
-    _statusTimer?.cancel();
     _vCardsCtl.dispose();
     _vGridCtl.dispose();
     _hSummaryCtl.dispose();
@@ -1707,6 +1708,7 @@ class _TransactionHistoryPageState
     });
     ref.listen<TransactionHistoryState>(transactionHistoryProvider,
         (prev, next) {
+      if (!identical(prev?.items, next.items)) _trackInProgress(next);
       final msg = next.errorMessage;
       if (msg == null || msg.isEmpty) return;
       if (msg == prev?.errorMessage) return;

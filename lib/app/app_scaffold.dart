@@ -18,6 +18,7 @@ import '../state/catalog_update_provider.dart';
 import '../state/current_balance_provider.dart';
 import '../state/session_provider.dart';
 import '../state/page_refresh_provider.dart';
+import '../state/pending_orders_provider.dart';
 import '../state/nav_history_provider.dart';
 import '../routing/route_names.dart';
 import '../utils/notify.dart';
@@ -720,6 +721,45 @@ class _AppScaffoldState extends ConsumerState<AppScaffold> {
               duration: next.ok ? kSuccessSnackDuration : kErrorSnackDuration,
               showCloseIcon: !next.ok,
               closeIconColor: scheme.onError,
+            ),
+          );
+      },
+    );
+
+    // An order that was processing has finished: say so on whatever page
+    // the user is on (the Transactions row is already patched).
+    ref.listen<int>(
+      pendingOrdersProvider.select((s) => s.settledSeq),
+      (previous, next) {
+        if (previous == null || next == previous) return;
+        final done = ref.read(pendingOrdersProvider).lastSettled;
+        if (done.isEmpty) return;
+        final allOk = done.every((o) => o.ok);
+        String text;
+        if (done.length == 1) {
+          final o = done.first;
+          final who = o.label.isEmpty ? '' : ' · ${o.label}';
+          final st = o.status.trim();
+          final nice = st.isEmpty ? st : '${st[0].toUpperCase()}${st.substring(1)}';
+          text = 'Order #${o.id}$who: $nice';
+        } else {
+          final ok = done.where((o) => o.ok).length;
+          text = '${done.length} orders finished: $ok done'
+              '${ok == done.length ? '' : ', ${done.length - ok} not done'}';
+        }
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(text),
+              backgroundColor:
+                  allOk ? Colors.green.shade700 : Colors.red.shade700,
+              duration: allOk ? kSuccessSnackDuration : kErrorSnackDuration,
+              action: SnackBarAction(
+                label: 'View',
+                textColor: Colors.white,
+                onPressed: () => router.go(R.transactions),
+              ),
             ),
           );
       },
