@@ -17,6 +17,7 @@ import '../../app/app_env.dart';
 import '../../app/app_cache_manager.dart';
 import '../../app/app_scroll_behavior.dart';
 import '../../widgets/history_text_field.dart';
+import '../../app/app_theme.dart';
 
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
@@ -587,7 +588,7 @@ class _GroupCard extends StatelessWidget {
               decoration: BoxDecoration(
                 color: cs.surface,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.black12),
+                border: Border.all(color: AppColors.of(context).border),
               ),
               clipBehavior: Clip.antiAlias,
               child: CachedNetworkImage(
