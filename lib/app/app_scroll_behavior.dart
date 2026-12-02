@@ -8,8 +8,26 @@ class EvolutionScrollRegistry {
   static final ValueNotifier<BuildContext?> activePopupContext =
       ValueNotifier<BuildContext?>(null);
 
+  /// Nearest enclosing [ScrollableState] — same result as
+  /// `Scrollable.maybeOf(context)`, but WITHOUT registering an inherited
+  /// dependency. These lookups run from pointer, focus and notification
+  /// callbacks (outside build); `Scrollable.maybeOf` there made elements
+  /// depend on scroll scopes at arbitrary times, which could leave a stale
+  /// dependent behind and break the next rebuild ("check that it really is
+  /// our descendant" → "GlobalKey used multiple times"). Contexts that are no
+  /// longer in the tree return null.
+  static ScrollableState? nearestScrollable(BuildContext context) {
+    if (!context.mounted) return null;
+    try {
+      return context.findAncestorStateOfType<ScrollableState>();
+    } catch (_) {
+      // Inactive element (debug lookup assertion): treat as not found.
+      return null;
+    }
+  }
+
   static void activate(BuildContext context) {
-    final scrollable = Scrollable.maybeOf(context);
+    final scrollable = nearestScrollable(context);
     if (scrollable != null) {
       activeScrollable.value = scrollable;
     }
@@ -23,7 +41,7 @@ class EvolutionScrollRegistry {
     BuildContext context, {
     Axis? axis,
   }) {
-    final exact = Scrollable.maybeOf(context);
+    final exact = nearestScrollable(context);
     if (exact != null) {
       try {
         if (axis == null || _axisOf(exact) == axis) {
@@ -41,7 +59,7 @@ class EvolutionScrollRegistry {
     void visit(Element element) {
       if (found != null) return;
 
-      final scrollable = Scrollable.maybeOf(element);
+      final scrollable = nearestScrollable(element);
       if (scrollable != null && !visited.contains(scrollable)) {
         visited.add(scrollable);
         try {

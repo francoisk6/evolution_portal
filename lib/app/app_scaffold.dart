@@ -171,7 +171,7 @@ class _AppScaffoldState extends ConsumerState<AppScaffold> {
     if (n.metrics.axis == Axis.vertical) {
       final ctx = n.context;
       if (ctx != null) {
-        _bindActiveScrollable(Scrollable.maybeOf(ctx), updateVisibility: false);
+        _bindActiveScrollable(EvolutionScrollRegistry.nearestScrollable(ctx), updateVisibility: false);
       }
 
       final hasScroll = n.metrics.maxScrollExtent > 0;
@@ -186,7 +186,7 @@ class _AppScaffoldState extends ConsumerState<AppScaffold> {
     } else {
       final ctx = n.context;
       if (ctx != null) {
-        _bindActiveScrollable(Scrollable.maybeOf(ctx), updateVisibility: false);
+        _bindActiveScrollable(EvolutionScrollRegistry.nearestScrollable(ctx), updateVisibility: false);
       }
     }
 
@@ -379,7 +379,7 @@ class _AppScaffoldState extends ConsumerState<AppScaffold> {
     final ctx = focus?.context;
     if (ctx == null) return null;
 
-    ScrollableState? exact = Scrollable.maybeOf(ctx);
+    ScrollableState? exact = EvolutionScrollRegistry.nearestScrollable(ctx);
     if (exact != null) {
       try {
         final matches =
@@ -395,7 +395,7 @@ class _AppScaffoldState extends ConsumerState<AppScaffold> {
 
     while (element != null && found == null) {
       element.visitAncestorElements((ancestor) {
-        final scrollable = Scrollable.maybeOf(ancestor);
+        final scrollable = EvolutionScrollRegistry.nearestScrollable(ancestor);
         if (scrollable == null) return true;
         try {
           final matches =
@@ -434,7 +434,7 @@ class _AppScaffoldState extends ConsumerState<AppScaffold> {
     void visit(Element element) {
       if (found != null) return;
 
-      final scrollable = Scrollable.maybeOf(element);
+      final scrollable = EvolutionScrollRegistry.nearestScrollable(element);
       if (scrollable != null && !visited.contains(scrollable)) {
         visited.add(scrollable);
         if (axis == null || _axisOf(scrollable) == axis) {
