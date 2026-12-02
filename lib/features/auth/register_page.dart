@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../app/app_theme.dart';
 import '../../state/session_provider.dart';
 import '../../services/auth_service.dart';
 
@@ -81,7 +82,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
             style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 16),
         if (_error != null) ...[
-          Text(_error!, style: const TextStyle(color: Colors.red)),
+          Text(_error!, style: TextStyle(color: AppColors.of(context).failed)),
           const SizedBox(height: 8),
         ],
         if (_notice != null) ...[
