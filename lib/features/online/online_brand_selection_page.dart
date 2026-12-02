@@ -26,6 +26,7 @@ import '../../widgets/history_text_field.dart';
 import 'widgets/online_brand_card.dart';
 import 'widgets/cv_pricing_brand_card.dart';
 import '../../utils/notify.dart';
+import '../../app/app_theme.dart';
 
 class OnlineBrandSelectionPage extends ConsumerStatefulWidget {
   final int groupDetailId;
@@ -362,13 +363,13 @@ class _OnlineBrandSelectionPageState
                               style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
-                                  color: Colors.grey.shade600)),
+                                  color: AppColors.of(context).muted)),
                         ),
                         Text(dataKey,
                             style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
-                                color: Colors.grey.shade600)),
+                                color: AppColors.of(context).muted)),
                       ],
                     ),
                   ),
@@ -392,7 +393,7 @@ class _OnlineBrandSelectionPageState
                       trailing: (showValueCol && value.isNotEmpty)
                           ? Text(value,
                               style: TextStyle(
-                                  fontSize: 12, color: Colors.grey.shade700))
+                                  fontSize: 12, color: AppColors.of(context).muted))
                           : null,
                       onTap: () {
                         Navigator.of(ctx).pop();
@@ -955,7 +956,7 @@ class _OnlineBrandSelectionPageState
                                                   strokeWidth: 1.5),
                                             )
                                           : Icon(Icons.search,
-                                              color: Colors.grey.shade600),
+                                              color: AppColors.of(context).muted),
                                       onPressed: _lookupBusy
                                           ? null
                                           : () => _showGroupTabLookupDialog(
@@ -1371,16 +1372,16 @@ class _TabsRow extends StatelessWidget {
                   child: ChoiceChip(
                     label: Text(t.displayName.toUpperCase()),
                     selected: t.id == activeId,
-                    selectedColor: const Color(0xFFB3261E),
+                    selectedColor: Theme.of(context).colorScheme.error,
                     labelStyle: TextStyle(
                       fontSize: 11, // NEW: smaller tab text
                       fontWeight: FontWeight.w800,
                       color: (t.id == activeId)
-                          ? Colors.white
-                          : const Color(0xFFB3261E),
+                          ? Theme.of(context).colorScheme.onError
+                          : Theme.of(context).colorScheme.error,
                     ),
-                    backgroundColor: Colors.white,
-                    side: const BorderSide(color: Color(0xFFB3261E)),
+                    backgroundColor: Theme.of(context).colorScheme.surface,
+                    side: BorderSide(color: Theme.of(context).colorScheme.error),
                     onSelected: (_) => onTap(t.id),
                   ),
                 ),
@@ -1649,18 +1650,18 @@ class _CustomerInfoCard extends StatelessWidget {
 
     final labelStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
           fontWeight: FontWeight.w800,
-          color: Colors.red.shade700,
+          color: AppColors.of(context).failed,
         );
     final valueStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
           fontWeight: FontWeight.w700,
-          color: Colors.green.shade700,
+          color: AppColors.of(context).success,
         );
 
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: Colors.grey.shade300),
+        side: BorderSide(color: AppColors.of(context).border),
       ),
       child: Padding(
         padding: const EdgeInsets.all(12),
