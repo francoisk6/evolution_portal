@@ -765,8 +765,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                       onChangePassword: _showChangePasswordDialog,
                       phoneCtl: _phoneCtl,
                       bioCtl: _bioCtl,
-                      uiVersion: _uiVersion,
-                      onUiVersionChanged: (v) => setState(() => _uiVersion = v),
                       catalogSort: _catalogSort,
                       onCatalogSortChanged: (v) =>
                           setState(() => _catalogSort = v ?? 'default'),
@@ -1008,8 +1006,6 @@ class _ProfileRightColumn extends StatelessWidget {
   final VoidCallback onChangePassword;
   final TextEditingController phoneCtl;
   final TextEditingController bioCtl;
-  final int? uiVersion;
-  final ValueChanged<int?> onUiVersionChanged;
   final String catalogSort;
   final ValueChanged<String?> onCatalogSortChanged;
   final AppDesign appDesign;
@@ -1021,8 +1017,6 @@ class _ProfileRightColumn extends StatelessWidget {
     required this.onChangePassword,
     required this.phoneCtl,
     required this.bioCtl,
-    required this.uiVersion,
-    required this.onUiVersionChanged,
     required this.catalogSort,
     required this.onCatalogSortChanged,
     required this.appDesign,
@@ -1060,16 +1054,8 @@ class _ProfileRightColumn extends StatelessWidget {
         ),
         const SizedBox(height: 10),
 
-        DropdownButtonFormField<int>(
-          initialValue: (uiVersion == 1 || uiVersion == 2) ? uiVersion : 2,
-          items: const [
-            DropdownMenuItem(value: 1, child: Text('1')),
-            DropdownMenuItem(value: 2, child: Text('2')),
-          ],
-          onChanged: onUiVersionChanged,
-          decoration: const InputDecoration(labelText: 'UI-Version', isDense: true),
-        ),
-        const SizedBox(height: 10),
+        // UI-Version (Profile.ui_version) only drives the retired web
+        // templates, so it is no longer offered here; Design replaces it.
 
         DropdownButtonFormField<String>(
           initialValue: catalogSort == 'most_sold' ? 'most_sold' : 'default',

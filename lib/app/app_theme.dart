@@ -260,6 +260,7 @@ class _Tokens {
   final Color accent;
   final Color soft;
   final double radius;
+  final String? fontFamily;
 
   const _Tokens({
     required this.brightness,
@@ -273,6 +274,7 @@ class _Tokens {
     required this.accent,
     required this.soft,
     required this.radius,
+    this.fontFamily,
   });
 
   AppColors get colors {
@@ -317,6 +319,7 @@ const _v2Light = _Tokens(
   accent: Color(0xFF43B98A),
   soft: Color(0xFFEDF2FD),
   radius: 20,
+  fontFamily: 'PlusJakartaSans',
 );
 
 const _v2Dark = _Tokens(
@@ -331,6 +334,7 @@ const _v2Dark = _Tokens(
   accent: Color(0xFF7FD1A4),
   soft: Color(0xFF222C3D),
   radius: 20,
+  fontFamily: 'PlusJakartaSans',
 );
 
 /// Theme for [design] in [brightness]. Used for both MaterialApp.theme and
@@ -377,6 +381,7 @@ ThemeData _buildTheme(_Tokens t) {
 
   return ThemeData(
     useMaterial3: true,
+    fontFamily: t.fontFamily,
     brightness: t.brightness,
     colorScheme: scheme,
     scaffoldBackgroundColor: t.bg,
