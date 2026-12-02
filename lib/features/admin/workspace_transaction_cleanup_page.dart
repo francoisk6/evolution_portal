@@ -9,6 +9,7 @@ import '../../services/workspace_ops_service.dart';
 import '../../state/page_refresh_provider.dart';
 import '../../state/session_provider.dart';
 import '../../state/transaction_history_provider.dart';
+import '../../app/app_theme.dart';
 
 class WorkspaceTransactionCleanupPage extends ConsumerStatefulWidget {
   const WorkspaceTransactionCleanupPage({super.key});
@@ -421,12 +422,12 @@ class _CleanupFormCard extends StatelessWidget {
                       onPressed:
                           busy || workspaces.isEmpty ? null : onRunDryRun,
                       icon: dryRunLoading
-                          ? const SizedBox(
+                          ? SizedBox(
                               width: 16,
                               height: 16,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                color: Colors.white,
+                                color: Theme.of(context).colorScheme.surface,
                               ),
                             )
                           : const Icon(Icons.manage_search_outlined),
@@ -1182,12 +1183,12 @@ class _ConfirmStrip extends StatelessWidget {
             ),
             onPressed: onConfirm,
             icon: loading
-                ? const SizedBox(
+                ? SizedBox(
                     width: 16,
                     height: 16,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Colors.white,
+                      color: Theme.of(context).colorScheme.surface,
                     ),
                   )
                 : const Icon(Icons.delete_outline),
@@ -1260,7 +1261,7 @@ class _CleanupResultCard extends StatelessWidget {
       case 'reconciled':
         return _ResultStyle(
           icon: Icons.check_circle_outline,
-          color: Colors.green.shade700,
+          color: AppColors.of(context).success,
           message: backendMessage ??
               'Main transaction exists. The child transaction was synced instead of deleted.',
         );
@@ -1286,7 +1287,7 @@ class _CleanupResultCard extends StatelessWidget {
       case 'deleted_orphan_child_transaction':
         return _ResultStyle(
           icon: Icons.check_circle_outline,
-          color: Colors.green.shade700,
+          color: AppColors.of(context).success,
           message:
               backendMessage ?? 'The orphan child transaction was deleted.',
         );
