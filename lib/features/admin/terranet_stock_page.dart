@@ -10,6 +10,7 @@ import '../../data/models/terranet_stock.dart';
 import '../../services/terranet_stock_service.dart';
 import '../../state/session_provider.dart';
 import '../../utils/file_download.dart';
+import '../../app/app_theme.dart';
 import '../../widgets/page_action_bar.dart'
     show PageAction, PageActions;
 
@@ -42,12 +43,13 @@ class _TerranetStockPageState extends ConsumerState<TerranetStockPage> {
   String? _error;
   String? _notice;
 
-  Color get _fg => const Color(0xFF1F2937);
-  Color get _fgSoft => const Color(0xFF6B7280);
+  // Follow the theme (were fixed dark greys / fixed status colours).
+  Color get _fg => Theme.of(context).colorScheme.onSurface;
+  Color get _fgSoft => AppColors.of(context).muted;
 
-  static const Color _sellable = Color(0xFF1E7E34);
-  static const Color _held = Color(0xFFB26A00);
-  static const Color _bad = Color(0xFFD32F2F);
+  Color get _sellable => AppColors.of(context).success;
+  Color get _held => AppColors.of(context).pending;
+  Color get _bad => AppColors.of(context).failed;
 
   @override
   void initState() {
@@ -323,10 +325,10 @@ class _TerranetStockPageState extends ConsumerState<TerranetStockPage> {
   Widget _sectionCard({required Widget child}) {
     return Card(
       elevation: 0,
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.grey.shade300),
+        side: BorderSide(color: AppColors.of(context).border),
       ),
       child: child,
     );
@@ -594,12 +596,12 @@ class _TerranetStockPageState extends ConsumerState<TerranetStockPage> {
       width: 168,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: emphasised ? color.withValues(alpha: .06) : Colors.white,
+        color: emphasised ? color.withValues(alpha: .06) : Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: emphasised
               ? color.withValues(alpha: .35)
-              : Colors.grey.shade300,
+              : AppColors.of(context).border,
         ),
       ),
       child: Column(
@@ -733,13 +735,13 @@ class _TerranetStockPageState extends ConsumerState<TerranetStockPage> {
                   ],
                 ),
               ),
-              Divider(height: 1, color: Colors.grey.shade300),
+              Divider(height: 1, color: AppColors.of(context).border),
               ListView.separated(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: types.length,
                 separatorBuilder: (_, __) =>
-                    Divider(height: 1, color: Colors.grey.shade200),
+                    Divider(height: 1, color: AppColors.of(context).border),
                 itemBuilder: (context, index) {
                   final row = types[index];
                   final noneSellable = row.availableButNotSellable;
@@ -763,7 +765,7 @@ class _TerranetStockPageState extends ConsumerState<TerranetStockPage> {
                               ),
                               if (noneSellable) ...[
                                 const SizedBox(height: 2),
-                                const Text(
+                                Text(
                                   'none sellable',
                                   style: TextStyle(
                                     fontSize: 10.5,

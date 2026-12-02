@@ -5,6 +5,7 @@ import '../../app/app_scroll_behavior.dart';
 import '../../data/models/prepaid_stock.dart';
 import '../../services/prepaid_stock_service.dart';
 import '../../state/session_provider.dart';
+import '../../app/app_theme.dart';
 import '../../widgets/page_action_bar.dart'
     show PageAction, PageActions, pageActions;
 
@@ -211,7 +212,7 @@ class _SearchableMultiSelectField<T> extends StatelessWidget {
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: Colors.grey.shade300),
+                            border: Border.all(color: AppColors.of(context).border),
                           ),
                           child: filtered.isEmpty
                               ? const Center(
@@ -229,7 +230,7 @@ class _SearchableMultiSelectField<T> extends StatelessWidget {
                                     itemCount: filtered.length,
                                     separatorBuilder: (_, __) => Divider(
                                       height: 1,
-                                      color: Colors.grey.shade200,
+                                      color: AppColors.of(context).border,
                                     ),
                                     itemBuilder: (context, index) {
                                       final option = filtered[index];
@@ -389,8 +390,8 @@ class _PrepaidStockPageState extends ConsumerState<PrepaidStockPage> {
   // 'quantity' (desc) or 'name' (asc).
   String _order = 'quantity';
 
-  Color get _fg => const Color(0xFF1F2937);
-  Color get _fgSoft => const Color(0xFF6B7280);
+  Color get _fg => Theme.of(context).colorScheme.onSurface;
+  Color get _fgSoft => AppColors.of(context).muted;
 
   @override
   void initState() {
@@ -574,10 +575,10 @@ class _PrepaidStockPageState extends ConsumerState<PrepaidStockPage> {
   Widget _sectionCard({required Widget child}) {
     return Card(
       elevation: 0,
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.grey.shade300),
+        side: BorderSide(color: AppColors.of(context).border),
       ),
       child: child,
     );
@@ -699,8 +700,8 @@ class _PrepaidStockPageState extends ConsumerState<PrepaidStockPage> {
       spacing: 8,
       runSpacing: 8,
       children: [
-        chip('Brands', '$brandCount', const Color(0xFF1565C0)),
-        chip('Total quantity', '$totalQuantity', const Color(0xFF1E7E34)),
+        chip('Brands', '$brandCount', Theme.of(context).colorScheme.primary),
+        chip('Total quantity', '$totalQuantity', AppColors.of(context).success),
       ],
     );
   }
@@ -1080,7 +1081,7 @@ class _PrepaidStockPageState extends ConsumerState<PrepaidStockPage> {
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: rows.length,
                 separatorBuilder: (_, __) =>
-                    Divider(height: 1, color: Colors.grey.shade200),
+                    Divider(height: 1, color: AppColors.of(context).border),
                 itemBuilder: (context, index) => _buildRow(rows[index]),
               ),
           ],
@@ -1094,9 +1095,9 @@ class _PrepaidStockPageState extends ConsumerState<PrepaidStockPage> {
       builder: (context, constraints) {
         final maxWidth = constraints.maxWidth;
         final maxHeight = constraints.maxHeight;
-        const headerRed = Color(0xFFD32F2F);
-        const headerBg = Color(0xFFFFF2F2);
-        final border = Colors.red.withValues(alpha: .25);
+        final headerRed = AppColors.of(context).failed;
+        final headerBg = AppColors.of(context).failedBg;
+        final border = AppColors.of(context).failed.withValues(alpha: .25);
 
         final baseCols = <_PrepaidGridCol>[
       _PrepaidGridCol(
@@ -1182,7 +1183,7 @@ class _PrepaidStockPageState extends ConsumerState<PrepaidStockPage> {
                 child: Text(
                   c.label,
                   textAlign: c.align,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: headerRed,
                     fontWeight: FontWeight.w900,
                     fontSize: 11,
@@ -1197,15 +1198,15 @@ class _PrepaidStockPageState extends ConsumerState<PrepaidStockPage> {
     }
 
     Widget dataRow(PrepaidStockRow r, int idx) {
-      final zebra = idx.isOdd ? const Color(0xFFF2F2F2) : Colors.white;
+      final zebra = idx.isOdd ? AppColors.of(context).softSurface : Theme.of(context).colorScheme.surface;
       return Container(
         width: tableW,
         decoration: BoxDecoration(
           color: zebra,
           border: Border(
-            bottom: BorderSide(color: Colors.grey.shade300),
-            left: BorderSide(color: Colors.grey.shade200),
-            right: BorderSide(color: Colors.grey.shade200),
+            bottom: BorderSide(color: AppColors.of(context).border),
+            left: BorderSide(color: AppColors.of(context).border),
+            right: BorderSide(color: AppColors.of(context).border),
           ),
         ),
         child: Row(
@@ -1214,8 +1215,8 @@ class _PrepaidStockPageState extends ConsumerState<PrepaidStockPage> {
             final raw = c.cell(r).trim();
             final isQty = c.key == 'quantity';
             final qtyColor = r.quantity <= 0
-                ? const Color(0xFFD32F2F)
-                : const Color(0xFF1E7E34);
+                ? AppColors.of(context).failed
+                : AppColors.of(context).success;
             return SizedBox(
               width: c.width,
               child: Padding(
@@ -1283,7 +1284,8 @@ class _PrepaidStockPageState extends ConsumerState<PrepaidStockPage> {
   Widget _buildRow(PrepaidStockRow row) {
     final outOfStock = row.quantity <= 0;
     final qtyColor =
-        outOfStock ? const Color(0xFFD32F2F) : const Color(0xFF1E7E34);
+        // `this.context`: a local list below is also named `context`.
+        outOfStock ? AppColors.of(this.context).failed : AppColors.of(this.context).success;
 
     final context = <String>[
       if (row.sector != null) row.sector!.label,
