@@ -12,6 +12,7 @@ import '../../state/session_provider.dart';
 import '../../utils/money_format.dart';
 import '../../widgets/page_action_bar.dart' show PageActions, PageAction;
 import '../../utils/notify.dart';
+import '../../app/app_theme.dart';
 
 enum DashboardMetric {
   dealer,
@@ -394,7 +395,7 @@ class _MyDashboardPageState extends ConsumerState<MyDashboardPage> {
                               style: Theme.of(ctx)
                                   .textTheme
                                   .bodySmall
-                                  ?.copyWith(color: Colors.grey.shade700),
+                                  ?.copyWith(color: AppColors.of(context).muted),
                             ),
                             const SizedBox(height: 12),
                           ],
@@ -667,7 +668,7 @@ class _MyDashboardPageState extends ConsumerState<MyDashboardPage> {
                                 style: Theme.of(context)
                                     .textTheme
                                     .bodyMedium
-                                    ?.copyWith(color: Colors.grey.shade700),
+                                    ?.copyWith(color: AppColors.of(context).muted),
                               ),
                             ),
                           ),
@@ -955,7 +956,7 @@ class _SelectedPerformanceCard extends StatelessWidget {
                   metricLabel,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         fontWeight: FontWeight.w800,
-                        color: Colors.grey.shade700,
+                        color: AppColors.of(context).muted,
                       ),
                 ),
               ],
@@ -964,7 +965,7 @@ class _SelectedPerformanceCard extends StatelessWidget {
             Text(
               'Readable chart view for the current top lists. The vertical bars compare the visible best result in each list, and the donut shows the share distribution.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Colors.grey.shade700,
+                    color: AppColors.of(context).muted,
                     height: 1.2,
                   ),
             ),
@@ -1085,7 +1086,7 @@ class _SelectedPerformanceCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 11,
-                              color: Colors.grey.shade700,
+                              color: AppColors.of(context).muted,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -1160,7 +1161,7 @@ class _DashboardKpiTile extends StatelessWidget {
       width: 210,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        border: Border.all(color: Colors.grey.shade300),
+        border: Border.all(color: AppColors.of(context).border),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
@@ -1176,7 +1177,7 @@ class _DashboardKpiTile extends StatelessWidget {
                   label,
                   style: TextStyle(
                     fontSize: 11,
-                    color: Colors.grey.shade700,
+                    color: AppColors.of(context).muted,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -1198,7 +1199,7 @@ class _DashboardKpiTile extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 11,
-                      color: Colors.grey.shade700,
+                      color: AppColors.of(context).muted,
                     ),
                   ),
                 ],
@@ -1227,7 +1228,7 @@ class _ChartPanel extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        border: Border.all(color: Colors.grey.shade300),
+        border: Border.all(color: AppColors.of(context).border),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
@@ -1245,7 +1246,7 @@ class _ChartPanel extends StatelessWidget {
             subtitle,
             style: TextStyle(
               fontSize: 11,
-              color: Colors.grey.shade700,
+              color: AppColors.of(context).muted,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -1342,7 +1343,7 @@ class _VerticalBarChart extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 9,
                             fontWeight: FontWeight.w500,
-                            color: Colors.grey.shade600,
+                            color: AppColors.of(context).muted,
                           ),
                         ),
                       ],
@@ -1437,7 +1438,7 @@ class _DonutChartSectionState extends State<_DonutChartSection> {
           constraints: const BoxConstraints(maxWidth: 160),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            color: Colors.black87,
+            color: Theme.of(context).colorScheme.onSurface,
             borderRadius: BorderRadius.circular(8),
           ),
           child: Column(
@@ -1493,7 +1494,7 @@ class _DonutChartSectionState extends State<_DonutChartSection> {
                           painter: _DonutChartPainter(
                             data: data,
                             totalValue: totalValue,
-                            baseColor: Colors.grey.shade200,
+                            baseColor: AppColors.of(context).border,
                             hoveredIndex: _hoveredIndex,
                           ),
                         ),
@@ -1506,7 +1507,7 @@ class _DonutChartSectionState extends State<_DonutChartSection> {
                           widget.centerLabel,
                           style: TextStyle(
                             fontSize: 11,
-                            color: Colors.grey.shade700,
+                            color: AppColors.of(context).muted,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -1575,7 +1576,7 @@ class _DonutChartSectionState extends State<_DonutChartSection> {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 10,
-                                  color: Colors.grey.shade700,
+                                  color: AppColors.of(context).muted,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -1752,7 +1753,7 @@ class _TabbedDonutSectionState extends State<_TabbedDonutSection> {
         label: 'Others',
         subtitle: '',
         value: others,
-        color: Colors.grey.shade400,
+        color: AppColors.of(context).border,
       ));
     }
 
@@ -1857,7 +1858,7 @@ class _DashboardBlockCard extends StatelessWidget {
                   style: Theme.of(context)
                       .textTheme
                       .bodySmall
-                      ?.copyWith(color: Colors.grey.shade700),
+                      ?.copyWith(color: AppColors.of(context).muted),
                 ),
               ],
             ),
@@ -1865,7 +1866,7 @@ class _DashboardBlockCard extends StatelessWidget {
             Text(
               'Horizontal bar chart for the current top results.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Colors.grey.shade700,
+                    color: AppColors.of(context).muted,
                   ),
             ),
             const SizedBox(height: 12),
@@ -1934,7 +1935,7 @@ class _HorizontalBarChartRow extends StatelessWidget {
             Container(
               height: 14,
               decoration: BoxDecoration(
-                color: Colors.grey.shade200,
+                color: AppColors.of(context).border,
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Align(
@@ -1960,7 +1961,7 @@ class _HorizontalBarChartRow extends StatelessWidget {
                       text,
                       style: TextStyle(
                         fontSize: 11,
-                        color: Colors.grey.shade700,
+                        color: AppColors.of(context).muted,
                       ),
                     ),
                   )
