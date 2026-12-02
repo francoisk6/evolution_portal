@@ -75,7 +75,11 @@ class CurrencyCardStrip extends ConsumerWidget {
     this.nextLoading = false,
     this.nextLabel = 'Next',
     this.onNext,
+    this.alignStart = false,
   });
+
+  /// Left-align the currency chips (V2 Home balance card); default centred.
+  final bool alignStart;
 
   /// Text shown on the Next button (e.g. 'Buy' on the final purchase step).
   final String nextLabel;
@@ -129,9 +133,10 @@ class CurrencyCardStrip extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Align(
-              alignment: Alignment.center,
+              alignment: alignStart ? Alignment.centerLeft : Alignment.center,
               child: Wrap(
-                alignment: WrapAlignment.center,
+                alignment:
+                    alignStart ? WrapAlignment.start : WrapAlignment.center,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: 8,
                 runSpacing: 6,

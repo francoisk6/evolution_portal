@@ -21,6 +21,11 @@ import '../../widgets/history_text_field.dart';
 import '../../app/app_theme.dart';
 import '../../state/session_provider.dart';
 import '../../state/today_summary_provider.dart';
+import '../../state/recent_activity_provider.dart';
+import '../../state/current_balance_provider.dart';
+import '../../widgets/currency_card_strip.dart';
+import '../../data/models/transaction_history.dart';
+import 'package:intl/intl.dart';
 import '../../utils/money_format.dart';
 import '../../widgets/status_pill.dart';
 
@@ -153,6 +158,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   void _refreshToday() {
     if (ref.read(sessionProvider).appDesign != AppDesign.v2) return;
     ref.read(todaySummaryProvider.notifier).refresh();
+    ref.read(recentActivityProvider.notifier).refresh();
   }
 
   @override
@@ -189,7 +195,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     final v2 = ref.watch(sessionProvider.select((s) => s.appDesign)) ==
         AppDesign.v2;
 
-    return ScrollConfiguration(
+    final page = ScrollConfiguration(
         // Keep horizontal section rows clean while forcing a visible vertical
         // scrollbar for the main Home page content.
         behavior: const EvolutionScrollBehavior(showScrollbars: false),
@@ -202,7 +208,7 @@ class _HomePageState extends ConsumerState<HomePage> {
               if (v2)
                 _V2Greeting(
                     name: ref.watch(sessionProvider.select((s) => s.username))),
-              if (v2) const _V2TodayCard(),
+              if (v2) const _V2BalanceCard(),
               // ===== Search row (visual only for now) =====
               if (v2) _v2Search() else Padding(
                 padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
@@ -437,6 +443,19 @@ class _HomePageState extends ConsumerState<HomePage> {
             ],
           ),
         ));
+
+    if (!v2) return page;
+    // V2 on wide screens: live activity column beside the catalogue.
+    return LayoutBuilder(builder: (context, c) {
+      if (c.maxWidth < 1100) return page;
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: page),
+          const SizedBox(width: 340, child: _V2LiveFeed()),
+        ],
+      );
+    });
   }
 
   // ───────────────────────────── V2 Clean ─────────────────────────────
@@ -1072,26 +1091,59 @@ class _V2Tile extends StatelessWidget {
   }
 }
 
-/// V2 Home: today's completed sales (and how many are still processing).
-/// Hidden until the summary has loaded, and on backends without it.
-class _V2TodayCard extends ConsumerWidget {
-  const _V2TodayCard();
+/// V2 Home top card: available balance in the active currency (with the
+/// currency chips to switch it), today's completed sales and profit, a
+/// "N processing" pill, and shortcuts to Activity and the Wallet statement.
+class _V2BalanceCard extends ConsumerWidget {
+  const _V2BalanceCard();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final bal = ref.watch(currentBalanceProvider).value;
+    final active = ref.read(currentBalanceProvider.notifier).activeCurrency;
     final t = ref.watch(todaySummaryProvider);
-    if (t == null) return const SizedBox.shrink();
-    final hideProfit = ref.watch(sessionProvider.select((s) => s.hideDealerPrice));
+    final hideProfit =
+        ref.watch(sessionProvider.select((s) => s.hideDealerPrice));
     final cs = Theme.of(context).colorScheme;
     final ac = AppColors.of(context);
     final text = Theme.of(context).textTheme;
 
-    String money(double v, String cur) =>
+    String money(num v, String cur) =>
         '$cur ${MoneyFormat.format(v, currencyCode: cur)}';
+
+    final items = bal?.items ?? const [];
+    final item = items.where((i) => i.currency.toUpperCase() == active).firstOrNull ??
+        items.firstOrNull;
+
+    final todayParts = <String>[];
+    if (t != null) {
+      todayParts.add(t.count == 0
+          ? 'No sales yet'
+          : '${t.count} ${t.count == 1 ? 'sale' : 'sales'}');
+      for (final c in t.currencies) {
+        var part = money(c.customer, c.currency);
+        if (!hideProfit && c.profit != null) {
+          part += ' · profit ${money(c.profit!, c.currency)}';
+        }
+        todayParts.add(part);
+      }
+    }
+
+    Widget action(String label, IconData icon, String route) => OutlinedButton.icon(
+          onPressed: () => context.go(route),
+          icon: Icon(icon, size: 16),
+          label: Text(label),
+          style: OutlinedButton.styleFrom(
+            backgroundColor: cs.surface,
+            side: BorderSide(color: ac.border),
+            shape: const StadiumBorder(),
+            visualDensity: VisualDensity.compact,
+          ),
+        );
 
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
       decoration: BoxDecoration(
         color: ac.softSurface,
         borderRadius: BorderRadius.circular(20),
@@ -1101,23 +1153,29 @@ class _V2TodayCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Today', style: text.bodySmall?.copyWith(color: ac.muted)),
+                    Text('Available balance',
+                        style: text.bodySmall?.copyWith(color: ac.muted)),
                     const SizedBox(height: 2),
                     Text(
-                      t.count == 0
-                          ? 'No sales yet'
-                          : '${t.count} ${t.count == 1 ? 'sale' : 'sales'}',
-                      style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                      item == null ? '—' : money(item.balance, item.currency),
+                      style: text.headlineSmall
+                          ?.copyWith(fontWeight: FontWeight.w800),
                     ),
+                    if (item?.balanceDue != null && item!.balanceDue! > 0)
+                      Text(
+                        'Due ${money(item.balanceDue!, item.currency)}',
+                        style: text.bodySmall?.copyWith(color: ac.pending),
+                      ),
                   ],
                 ),
               ),
-              if (t.processing > 0)
+              if (t != null && t.processing > 0)
                 InkWell(
                   borderRadius: BorderRadius.circular(999),
                   onTap: () => context.go(R.transactions),
@@ -1128,24 +1186,163 @@ class _V2TodayCard extends ConsumerWidget {
                 ),
             ],
           ),
-          for (final c in t.currencies) ...[
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 10,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  money(c.customer, c.currency),
-                  style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                if (!hideProfit && c.profit != null)
-                  Text(
-                    'profit ${money(c.profit!, c.currency)}',
-                    style: text.bodySmall?.copyWith(color: ac.success),
-                  ),
-              ],
+          const CurrencyCardStrip(
+              showBack: false, showNext: false, alignStart: true),
+          if (todayParts.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(
+                'Today: ${todayParts.join(' · ')}',
+                style: text.bodySmall?.copyWith(color: ac.muted),
+              ),
             ),
-          ],
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              action('Activity', Icons.receipt_long_outlined, R.transactions),
+              action('Statement', Icons.account_balance_wallet_outlined,
+                  R.accountBalanceHistory),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// V2 Home, wide screens: the last few orders with live status pills.
+class _V2LiveFeed extends ConsumerWidget {
+  const _V2LiveFeed();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final items = ref.watch(recentActivityProvider);
+    final cs = Theme.of(context).colorScheme;
+    final ac = AppColors.of(context);
+    final text = Theme.of(context).textTheme;
+    final time = DateFormat('HH:mm');
+
+    Color statusColor(String s) {
+      final v = s.trim().toLowerCase();
+      if (v == 'done' || v == 'accept' || v == 'accepted' || v == 'active') {
+        return ac.success;
+      }
+      if (v == 'wait' || v == 'pending' || v == 'initiated') return ac.pending;
+      if (v == 'reconciled') return cs.primary;
+      return ac.failed;
+    }
+
+    Widget row(TransactionListItem e) {
+      final number = e.client.number.trim();
+      final sub = [
+        if (number.isNotEmpty) number,
+        time.format(e.ts.toLocal()),
+      ].join(' · ');
+      final amount = MoneyFormat.tryParse(e.amounts.customer);
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Material(
+          color: cs.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: ac.border),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => context.go(R.transactions),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          e.context.brandLabel.isEmpty
+                              ? 'Order #${e.id}'
+                              : e.context.brandLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.bodyMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        Text(sub,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.bodySmall?.copyWith(color: ac.muted)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      if (amount != null)
+                        Text(
+                          '${e.currency} ${MoneyFormat.format(amount, currencyCode: e.currency)}',
+                          style: text.bodySmall
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      const SizedBox(height: 3),
+                      StatusPill(status: e.status, color: statusColor(e.status)),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: cs.surface,
+        border: Border(left: BorderSide(color: ac.border)),
+      ),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text('Live activity',
+                    style: text.titleSmall
+                        ?.copyWith(fontWeight: FontWeight.w700)),
+              ),
+              Container(
+                width: 7,
+                height: 7,
+                decoration:
+                    BoxDecoration(color: ac.success, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 5),
+              Text('Live',
+                  style: text.bodySmall?.copyWith(
+                      color: ac.success, fontWeight: FontWeight.w600)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (items == null)
+            const Padding(
+              padding: EdgeInsets.only(top: 12),
+              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            )
+          else if (items.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text('No orders in the last 7 days.',
+                  style: text.bodySmall?.copyWith(color: ac.muted)),
+            )
+          else
+            for (final e in items) row(e),
+          if (items != null && items.isNotEmpty)
+            TextButton(
+              onPressed: () => context.go(R.transactions),
+              child: const Text('See all activity'),
+            ),
         ],
       ),
     );

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../services/transaction_service.dart';
+import 'recent_activity_provider.dart';
 import 'session_provider.dart';
 import 'transaction_history_provider.dart';
 
@@ -148,6 +149,7 @@ class PendingOrdersNotifier extends StateNotifier<PendingOrdersState> {
       if (!mounted) return;
 
       _ref.read(transactionHistoryProvider.notifier).applyStatuses(fresh);
+      _ref.read(recentActivityProvider.notifier).applyStatuses(fresh);
 
       final next = Map<int, PendingOrder>.of(state.orders);
       final settled = <SettledOrder>[];
