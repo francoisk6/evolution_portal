@@ -15,6 +15,7 @@ import '../../../utils/file_download.dart';
 import '../../../utils/notify.dart';
 import 'batch_record_edit_sheet.dart';
 import 'batch_refill_providers.dart';
+import '../../../app/app_theme.dart';
 
 // ─── Column layout ────────────────────────────────────────────────────────────
 
@@ -48,37 +49,38 @@ const _kStatuses = ['Inactive', 'Info', 'Refill', 'Refilled'];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-Color _statusFg(String s) {
+Color _statusFg(BuildContext context, String s) {
+  final dark = Theme.of(context).brightness == Brightness.dark;
   switch (s) {
     case 'Pending':
-      return Colors.purple.shade700;
+      return dark ? Colors.purple.shade200 : Colors.purple.shade700;
     case 'Error':
-      return Colors.red.shade700;
+      return AppColors.of(context).failed;
     case 'Refilled':
-      return Colors.green.shade700;
+      return AppColors.of(context).success;
     case 'Refill':
-      return Colors.orange.shade800;
+      return AppColors.of(context).pending;
     case 'Info':
-      return Colors.blue.shade700;
+      return Theme.of(context).colorScheme.primary;
     default:
-      return Colors.grey.shade700;
+      return AppColors.of(context).muted;
   }
 }
 
-Color _statusBg(String s) {
+Color _statusBg(BuildContext context, String s) {
   switch (s) {
     case 'Pending':
-      return Colors.purple.shade50;
+      return Colors.purple.withValues(alpha: .14);
     case 'Error':
-      return Colors.red.shade50;
+      return AppColors.of(context).failedBg;
     case 'Refilled':
-      return Colors.green.shade50;
+      return AppColors.of(context).successBg;
     case 'Refill':
-      return Colors.orange.shade50;
+      return AppColors.of(context).pendingBg;
     case 'Info':
-      return Colors.blue.shade50;
+      return Theme.of(context).colorScheme.primary.withValues(alpha: .12);
     default:
-      return Colors.grey.shade100;
+      return AppColors.of(context).softSurface;
   }
 }
 
@@ -156,7 +158,7 @@ class _BatchGridPageState extends ConsumerState<BatchGridPage> {
               child: const Text('Cancel')),
           TextButton(
             style: TextButton.styleFrom(
-                foregroundColor: Colors.red.shade700),
+                foregroundColor: AppColors.of(context).failed),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Delete'),
           ),
@@ -255,10 +257,10 @@ class _BatchGridPageState extends ConsumerState<BatchGridPage> {
                     .length;
                 return ListTile(
                   enabled: changes > 0,
-                  leading: Icon(Icons.circle, size: 14, color: _statusFg(s)),
+                  leading: Icon(Icons.circle, size: 14, color: _statusFg(context, s)),
                   title: Text(s,
                       style: TextStyle(
-                          color: changes > 0 ? _statusFg(s) : null,
+                          color: changes > 0 ? _statusFg(context, s) : null,
                           fontWeight: FontWeight.w600)),
                   subtitle: Text(changes == 0
                       ? 'Already $s'
@@ -272,7 +274,7 @@ class _BatchGridPageState extends ConsumerState<BatchGridPage> {
                 child: Row(
                   children: [
                     Icon(Icons.info_outline,
-                        size: 16, color: _statusFg('Pending')),
+                        size: 16, color: _statusFg(context, 'Pending')),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -395,9 +397,9 @@ class _BatchGridPageState extends ConsumerState<BatchGridPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _stat('Processed', r.processed),
-            _stat('Success', r.success, color: Colors.green.shade700),
+            _stat('Success', r.success, color: AppColors.of(context).success),
             _stat('Failed', r.failed,
-                color: r.failed > 0 ? Colors.red.shade700 : null),
+                color: r.failed > 0 ? AppColors.of(context).failed : null),
           ],
         ),
         actions: [
@@ -562,7 +564,7 @@ class _BatchGridPageState extends ConsumerState<BatchGridPage> {
                   children: [
                     Text(e.toString(),
                         style:
-                            TextStyle(color: Colors.red.shade700)),
+                            TextStyle(color: AppColors.of(context).failed)),
                     const SizedBox(height: 12),
                     OutlinedButton(
                       onPressed: () => ref
@@ -703,7 +705,7 @@ class _Header extends StatelessWidget {
                   : const EdgeInsets.symmetric(horizontal: 8),
               decoration: BoxDecoration(
                 border: Border(
-                    right: BorderSide(color: Colors.grey.shade300)),
+                    right: BorderSide(color: AppColors.of(context).border)),
               ),
               alignment: col.label == '#'
                   ? Alignment.center
@@ -948,13 +950,13 @@ class _EditableRowState extends State<_EditableRow> {
     final isSelected = widget.isSelected;
     final Color rowBg;
     if (isSelected) {
-      rowBg = Colors.blue.shade50;
+      rowBg = Theme.of(context).colorScheme.primary.withValues(alpha: .10);
     } else if (_isRefilled) {
-      rowBg = Colors.green.shade50;
+      rowBg = AppColors.of(context).successBg;
     } else {
       rowBg = widget.index.isEven
-          ? Colors.white
-          : const Color(0xFFFAFAFA);
+          ? Theme.of(context).colorScheme.surface
+          : AppColors.of(context).softSurface;
     }
 
     final r = widget.record;
@@ -1034,7 +1036,7 @@ class _EditableRowState extends State<_EditableRow> {
         Divider(
             height: 1,
             thickness: 1,
-            color: Colors.grey.shade200),
+            color: AppColors.of(context).border),
       ],
     );
   }
@@ -1050,7 +1052,7 @@ class _EditableRowState extends State<_EditableRow> {
         child: Container(
           decoration: BoxDecoration(
             border:
-                Border(right: BorderSide(color: Colors.grey.shade200)),
+                Border(right: BorderSide(color: AppColors.of(context).border)),
           ),
           alignment: Alignment.center,
           child: widget.selectMode
@@ -1065,12 +1067,12 @@ class _EditableRowState extends State<_EditableRow> {
                       height: 14,
                       child: CircularProgressIndicator(
                           strokeWidth: 1.5,
-                          color: Colors.grey.shade400),
+                          color: AppColors.of(context).border),
                     )
                   : Text(
                       '${index + 1}',
                       style: TextStyle(
-                          fontSize: 10, color: Colors.grey.shade600),
+                          fontSize: 10, color: AppColors.of(context).muted),
                     ),
         ),
       ),
@@ -1093,17 +1095,17 @@ class _EditableRowState extends State<_EditableRow> {
       child: Container(
         decoration: BoxDecoration(
           color: focused
-              ? Colors.blue.shade50
+              ? Theme.of(context).colorScheme.primary.withValues(alpha: .10)
               : readOnly
                   ? null
-                  : Colors.white,
+                  : Theme.of(context).colorScheme.surface,
           border: Border(
-            right: BorderSide(color: Colors.grey.shade200),
+            right: BorderSide(color: AppColors.of(context).border),
             bottom: focused
-                ? BorderSide(color: Colors.blue.shade400, width: 2)
+                ? BorderSide(color: Theme.of(context).colorScheme.primary, width: 2)
                 : readOnly
                     ? BorderSide.none
-                    : BorderSide(color: Colors.grey.shade300),
+                    : BorderSide(color: AppColors.of(context).border),
           ),
         ),
         child: readOnly
@@ -1148,7 +1150,7 @@ class _EditableRowState extends State<_EditableRow> {
         padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: BoxDecoration(
           border:
-              Border(right: BorderSide(color: Colors.grey.shade200)),
+              Border(right: BorderSide(color: AppColors.of(context).border)),
         ),
         alignment: align,
         child: Text(text,
@@ -1170,7 +1172,7 @@ class _EditableRowState extends State<_EditableRow> {
           padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(
             border: Border(
-                right: BorderSide(color: Colors.grey.shade200)),
+                right: BorderSide(color: AppColors.of(context).border)),
           ),
           child: Row(
             children: [
@@ -1181,7 +1183,7 @@ class _EditableRowState extends State<_EditableRow> {
                     maxLines: 1),
               ),
               Icon(Icons.arrow_drop_down,
-                  size: 16, color: Colors.grey.shade500),
+                  size: 16, color: AppColors.of(context).muted),
             ],
           ),
         ),
@@ -1205,7 +1207,7 @@ class _EditableRowState extends State<_EditableRow> {
           padding: const EdgeInsets.symmetric(horizontal: 4),
           decoration: BoxDecoration(
             border:
-                Border(right: BorderSide(color: Colors.grey.shade200)),
+                Border(right: BorderSide(color: AppColors.of(context).border)),
           ),
           alignment: Alignment.center,
           child: Tooltip(
@@ -1222,14 +1224,14 @@ class _EditableRowState extends State<_EditableRow> {
         padding: const EdgeInsets.symmetric(horizontal: 4),
         decoration: BoxDecoration(
           border:
-              Border(right: BorderSide(color: Colors.grey.shade200)),
+              Border(right: BorderSide(color: AppColors.of(context).border)),
         ),
         alignment: Alignment.center,
         child: DropdownButtonHideUnderline(
           child: DropdownButton<String>(
             value: _status,
             isDense: true,
-            style: TextStyle(fontSize: 11, color: _statusFg(_status), fontWeight: FontWeight.w600),
+            style: TextStyle(fontSize: 11, color: _statusFg(context, _status), fontWeight: FontWeight.w600),
             selectedItemBuilder: (_) => items
                 .map((_) => Center(child: _StatusChip(status: _status)))
                 .toList(),
@@ -1239,7 +1241,7 @@ class _EditableRowState extends State<_EditableRow> {
                       child: Text(s,
                           style: TextStyle(
                               fontSize: 11,
-                              color: _statusFg(s))),
+                              color: _statusFg(context, s))),
                     ))
                 .toList(),
             onChanged: (v) => v != null ? _changeStatus(v) : null,
@@ -1261,15 +1263,15 @@ class _StatusChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: _statusBg(status),
+        color: _statusBg(context, status),
         borderRadius: BorderRadius.circular(4),
         border: Border.all(
-            color: _statusFg(status).withValues(alpha: 0.35)),
+            color: _statusFg(context, status).withValues(alpha: 0.35)),
       ),
       child: Text(
         status,
         style: TextStyle(
-            color: _statusFg(status),
+            color: _statusFg(context, status),
             fontSize: 10,
             fontWeight: FontWeight.w600),
         overflow: TextOverflow.ellipsis,
@@ -1313,7 +1315,7 @@ class _BalanceBar extends StatelessWidget {
                         child: Text(
                           '${_fmtPrice(b.balance)} ${b.currency}',
                           style: TextStyle(
-                              color: Colors.green.shade700,
+                              color: AppColors.of(context).success,
                               fontWeight: FontWeight.bold,
                               fontSize: 13),
                         ),

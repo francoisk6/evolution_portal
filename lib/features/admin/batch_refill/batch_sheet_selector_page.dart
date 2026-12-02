@@ -5,6 +5,7 @@ import '../../../routing/route_names.dart';
 import '../../../utils/csv_file_picker.dart';
 import '../../../utils/notify.dart';
 import 'batch_refill_providers.dart';
+import '../../../app/app_theme.dart';
 
 class BatchSheetSelectorPage extends ConsumerStatefulWidget {
   const BatchSheetSelectorPage({super.key});
@@ -80,7 +81,7 @@ class _BatchSheetSelectorPageState
           ),
           TextButton(
             style:
-                TextButton.styleFrom(foregroundColor: Colors.red.shade700),
+                TextButton.styleFrom(foregroundColor: AppColors.of(context).failed),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Delete'),
           ),
@@ -124,7 +125,7 @@ class _BatchSheetSelectorPageState
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(e.toString(),
-                  style: TextStyle(color: Colors.red.shade700)),
+                  style: TextStyle(color: AppColors.of(context).failed)),
               const SizedBox(height: 12),
               OutlinedButton(
                 onPressed: () =>
@@ -338,7 +339,7 @@ class _SheetDropdownState extends State<_SheetDropdown> {
           const SizedBox(width: 6),
           IconButton(
             icon: Icon(Icons.delete_outline,
-                color: Colors.red.shade700, size: 20),
+                color: AppColors.of(context).failed, size: 20),
             tooltip: 'Delete sheet',
             onPressed: () => widget.onDelete(_selected),
           ),

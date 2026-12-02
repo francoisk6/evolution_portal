@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../data/models/batch_refill_models.dart';
 import '../../../utils/notify.dart';
 import 'batch_refill_providers.dart';
+import '../../../app/app_theme.dart';
 
 const _kStatuses = ['Inactive', 'Info', 'Refill', 'Refilled'];
 
@@ -153,7 +154,7 @@ class _BatchRecordEditSheetState
               child: const Text('Cancel')),
           TextButton(
             style:
-                TextButton.styleFrom(foregroundColor: Colors.red.shade700),
+                TextButton.styleFrom(foregroundColor: AppColors.of(context).failed),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Delete'),
           ),
@@ -321,7 +322,7 @@ class _BatchRecordEditSheetState
                   OutlinedButton.icon(
                     onPressed: busy ? null : _delete,
                     style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.red.shade700),
+                        foregroundColor: AppColors.of(context).failed),
                     icon: _deleting
                         ? const SizedBox(
                             width: 14,
