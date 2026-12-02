@@ -46,7 +46,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   Map<String, dynamic>? _me;
 
   String? _selectedCurrencyCode;
-  int? _uiVersion;
   bool _usePinOnOrder = true;
   bool _hideDealerPrice = false;
   String _catalogSort = 'default';
@@ -160,14 +159,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         me['avatar_url'],
       ]);
 
-  int? _uiVersionFrom(Map<String, dynamic> me) {
-    final v = _profileMap(me)['ui_version'] ?? me['ui_version'];
-    if (v == null) return null;
-    if (v is int) return v;
-    final s = v.toString();
-    return int.tryParse(s);
-  }
-
   String _currencyCodeFromRaw(dynamic raw, List<Currency> known) {
     if (raw == null) return '';
     if (raw is String) {
@@ -250,7 +241,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     _selectedCurrencyCode = code.isEmpty
         ? (currencies.isNotEmpty ? currencies.first.code : null)
         : code;
-    _uiVersion = _uiVersionFrom(me) ?? 2;
     setState(() {});
   }
 
@@ -542,7 +532,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     final bioNew = _bioCtl.text.trim();
     final pinNew = _pinCtl.text.trim();
     final currencyNew = (_selectedCurrencyCode ?? '').trim().toUpperCase();
-    final uiNew = _uiVersion;
 
     final usernameOld = _username(me);
     final firstOld = _firstName(me);
@@ -555,7 +544,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     final hideDealerPriceOld = _hideDealerPriceFrom(me);
     final catalogSortOld = _catalogSortFrom(me);
     final currencyOld = _currencyCodeFromRaw(_defaultCurrencyRaw(me), currencies);
-    final uiOld = _uiVersionFrom(me);
 
     // Only send changed values. (Null means "no change".)
     final String? usernameToSend = (usernameNew == usernameOld) ? null : usernameNew;
@@ -571,7 +559,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     final String? currencyToSend = (currencyNew == currencyOld || currencyNew.isEmpty)
         ? null
         : currencyNew;
-    final int? uiToSend = (uiNew == null || uiNew == uiOld) ? null : uiNew;
 
     final hasAvatar = _pendingAvatar != null;
     final hasAnyFieldChange =
@@ -585,8 +572,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             usePinOnOrderToSend != null ||
             hideDealerPriceToSend != null ||
             catalogSortToSend != null ||
-            currencyToSend != null ||
-            uiToSend != null;
+            currencyToSend != null;
 
     if (!hasAvatar && !hasAnyFieldChange) {
       showSuccess(context, 'No changes to save.');
@@ -617,7 +603,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           hideDealerPrice: hideDealerPriceToSend,
           catalogSort: catalogSortToSend,
           defaultCurrency: currencyToSend,
-          uiVersion: uiToSend,
           avatarBytes: file.bytes,
           avatarFilename: file.name,
         );
@@ -634,7 +619,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           hideDealerPrice: hideDealerPriceToSend,
           catalogSort: catalogSortToSend,
           defaultCurrency: currencyToSend,
-          uiVersion: uiToSend,
         );
       }
 
@@ -1053,9 +1037,6 @@ class _ProfileRightColumn extends StatelessWidget {
           decoration: const InputDecoration(labelText: 'Bio', isDense: true),
         ),
         const SizedBox(height: 10),
-
-        // UI-Version (Profile.ui_version) only drives the retired web
-        // templates, so it is no longer offered here; Design replaces it.
 
         DropdownButtonFormField<String>(
           initialValue: catalogSort == 'most_sold' ? 'most_sold' : 'default',
