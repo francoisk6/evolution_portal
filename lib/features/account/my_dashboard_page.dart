@@ -193,7 +193,7 @@ class _MyDashboardPageState extends ConsumerState<MyDashboardPage> {
                   FloatingActionButton.small(
                     heroTag: 'dash_filter_clear',
                     tooltip: 'Clear',
-                    backgroundColor: Colors.white,
+                    backgroundColor: Theme.of(ctx).colorScheme.surface,
                     foregroundColor: Theme.of(ctx).colorScheme.primary,
                     onPressed: clearFilters,
                     child: const Icon(Icons.backspace_outlined),
