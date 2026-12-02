@@ -26,6 +26,7 @@ import '../../widgets/grid_scroll_container.dart';
 import '../../widgets/page_nav.dart';
 import '../../widgets/history_text_field.dart';
 import '../../utils/notify.dart';
+import '../../app/app_theme.dart';
 
 class PurchasePage extends ConsumerStatefulWidget {
   const PurchasePage({super.key});
@@ -632,10 +633,10 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
       border: const OutlineInputBorder(),
       filled: true,
       fillColor: !enabled
-          ? Colors.grey.shade100
+          ? AppColors.of(context).softSurface
           : (requiredField && !hasValue)
-              ? Colors.red.shade50
-              : Colors.green.shade50,
+              ? AppColors.of(context).failedBg
+              : AppColors.of(context).successBg,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       suffixIcon: suffix,
     );
@@ -787,7 +788,7 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
           style: TextStyle(
             fontSize: _fsLabel,
             fontWeight: FontWeight.w600,
-            color: Colors.grey.shade700,
+            color: AppColors.of(context).muted,
           ),
         ),
         const SizedBox(height: 6),
@@ -1337,8 +1338,9 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
     }
   }
 
-  static const _dialogFg = Color(0xFF444444);
-  static const _dialogFgSoft = Color(0xFF666666);
+  // Text colours follow the theme (were fixed greys).
+  Color get _dialogFg => Theme.of(context).colorScheme.onSurface;
+  Color get _dialogFgSoft => AppColors.of(context).muted;
 
   bool _dialogDataNotEmpty(dynamic v) {
     if (v == null) return false;
@@ -1419,7 +1421,7 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
       context: context,
       barrierDismissible: true,
       builder: (ctx) {
-        TextStyle labelStyle() => const TextStyle(
+        TextStyle labelStyle() => TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
               color: _dialogFgSoft,
@@ -1435,7 +1437,7 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
                 Expanded(
                   child: Text(
                     v,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: _dialogFg,
@@ -1508,11 +1510,11 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
                   child: buildPrettyNoteWidget(
                     noteForDisplay,
                     baseStyle: const TextStyle(fontSize: 12, height: 1.25),
-                    keyStyle: const TextStyle(
+                    keyStyle: TextStyle(
                       fontSize: 12,
                       height: 1.25,
                       fontWeight: FontWeight.w900,
-                      color: Colors.red,
+                      color: AppColors.of(context).failed,
                     ),
                   ),
                 ),
@@ -1758,13 +1760,13 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
                               style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
-                                  color: Colors.grey.shade600)),
+                                  color: AppColors.of(context).muted)),
                         ),
                         Text(_paramLabel(data, dataKey),
                             style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
-                                color: Colors.grey.shade600)),
+                                color: AppColors.of(context).muted)),
                       ],
                     ),
                   ),
@@ -1790,7 +1792,7 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
                           ? Text(value,
                               style: TextStyle(
                                   fontSize: 12,
-                                  color: Colors.grey.shade700))
+                                  color: AppColors.of(context).muted))
                           : null,
                       onTap: () {
                         Navigator.of(ctx).pop();
@@ -1909,8 +1911,8 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
       // Amber: the provider answered but can't check IDs for this service.
       final unchecked = ok && !_validityChecked;
       final color = unchecked
-          ? Colors.orange.shade800
-          : (ok ? Colors.green.shade700 : Colors.red.shade700);
+          ? AppColors.of(context).pending
+          : (ok ? AppColors.of(context).success : AppColors.of(context).failed);
       final icon = unchecked
           ? Icons.info_outline
           : (ok ? Icons.check_circle : Icons.error_outline);
@@ -1932,7 +1934,7 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
         data.validityBlocking
             ? 'Press Validate before buying.'
             : 'Optional: press Validate to check the ID.',
-        style: TextStyle(fontSize: _fsLabel, color: Colors.grey.shade600),
+        style: TextStyle(fontSize: _fsLabel, color: AppColors.of(context).muted),
       );
     }
 
@@ -1990,7 +1992,7 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
               height: 16,
               child: CircularProgressIndicator(strokeWidth: 1.5),
             )
-          : Icon(Icons.search, size: 18, color: Colors.grey.shade600),
+          : Icon(Icons.search, size: 18, color: AppColors.of(context).muted),
       onPressed: _lookupBusy
           ? null
           : () => _showLookupDialog(
@@ -2110,7 +2112,7 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
                                 style: TextStyle(
                                   fontSize: _fsLabel,
                                   fontWeight: FontWeight.w600,
-                                  color: Colors.orange.shade800,
+                                  color: AppColors.of(context).pending,
                                 ),
                               ),
                             ],
@@ -2240,7 +2242,7 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
               'Min: ${data.quantityMin}   Max: ${data.quantityMax}',
               style: TextStyle(
                 fontSize: 11,
-                color: Colors.grey.shade700,
+                color: AppColors.of(context).muted,
               ),
             ),
             if (_isCableVisionSlaveRefillBrand(data)) ...[
@@ -2250,7 +2252,7 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
-                  color: Colors.blueGrey.shade700,
+                  color: AppColors.of(context).muted,
                 ),
               ),
             ],
@@ -2324,7 +2326,7 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
                 style: TextStyle(
                   fontSize: emphasize ? (_fsLabel + 1) : _fsLabel,
                   fontWeight: FontWeight.w800,
-                  color: Colors.red.shade700,
+                  color: AppColors.of(context).failed,
                 ),
               ),
             ),
@@ -2334,7 +2336,7 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
               style: TextStyle(
                 fontSize: emphasize ? (_fsBase + 4) : _fsBase,
                 fontWeight: emphasize ? FontWeight.w900 : FontWeight.w800,
-                color: Colors.green.shade800,
+                color: AppColors.of(context).success,
               ),
             ),
           ],
@@ -2353,7 +2355,7 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: emphasize ? FontWeight.w800 : FontWeight.w700,
-                  color: Colors.grey.shade700,
+                  color: AppColors.of(context).muted,
                 ),
               ),
             ),
@@ -2364,7 +2366,7 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
                 fontSize: emphasize ? 12 : 11,
                 fontWeight: emphasize ? FontWeight.w900 : FontWeight.w700,
                 color:
-                    emphasize ? Colors.blueGrey.shade900 : Colors.blueGrey.shade700,
+                    emphasize ? Theme.of(context).colorScheme.onSurface : AppColors.of(context).muted,
               ),
             ),
           ],
@@ -2376,7 +2378,7 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.grey.shade300),
+        side: BorderSide(color: AppColors.of(context).border),
       ),
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -2391,7 +2393,7 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
                     style: TextStyle(
                       fontSize: _fsHeader,
                       fontWeight: FontWeight.w800,
-                      color: Colors.grey.shade800,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                 ),
@@ -2404,7 +2406,7 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
                           ? Icons.visibility
                           : Icons.visibility_off,
                       size: 18,
-                      color: Colors.grey.shade700,
+                      color: AppColors.of(context).muted,
                     ),
                     onPressed: () {
                       setState(() => _showPriceDetails = !_showPriceDetails);
@@ -2511,15 +2513,15 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
           children: [
             TextSpan(
               text: '$k  ',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: _fsLabel,
                 fontWeight: FontWeight.w700,
-                color: Colors.red,
+                color: AppColors.of(context).failed,
               ),
             ),
             TextSpan(
               text: v,
-              style: const TextStyle(fontSize: _fsLabel, color: Colors.green),
+              style: TextStyle(fontSize: _fsLabel, color: AppColors.of(context).success),
             ),
           ],
         ),
@@ -2529,8 +2531,8 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: Colors.black12),
+        color: Theme.of(context).colorScheme.surface,
+        border: Border.all(color: AppColors.of(context).border),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Column(
