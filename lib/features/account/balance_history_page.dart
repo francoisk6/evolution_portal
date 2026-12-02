@@ -16,6 +16,7 @@ import 'package:evolution_portal/utils/money_format.dart';
 import 'package:evolution_portal/utils/note_pretty.dart';
 import 'package:evolution_portal/utils/notify.dart';
 import '../../app/app_theme.dart';
+import '../../widgets/status_pill.dart';
 import 'package:evolution_portal/widgets/page_action_bar.dart'
     show PageActions, PageAction, pageActions;
 
@@ -1786,6 +1787,8 @@ class _BalanceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final statusColor = _balanceStatusColor(context, entry.status);
+    // V2: status as a soft pill under the title instead of the side rail.
+    final v2 = AppColors.of(context).isV2;
     final hasNote = _hasBalanceNote(entry.note);
     final w = MediaQuery.of(context).size.width;
     final wide = w >= 720;
@@ -1809,17 +1812,18 @@ class _BalanceCard extends StatelessWidget {
       elevation: 0,
       color: Theme.of(context).colorScheme.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(v2 ? 16 : 12),
         side: BorderSide(color: AppColors.of(context).border),
       ),
       child: IntrinsicHeight(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _BalanceStatusRail(
-              status: entry.status,
-              color: statusColor,
-            ),
+            if (!v2)
+              _BalanceStatusRail(
+                status: entry.status,
+                color: statusColor,
+              ),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.all(12),
@@ -1840,10 +1844,18 @@ class _BalanceCard extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight:
+                                      v2 ? FontWeight.w700 : FontWeight.w900,
                                   color: fg,
                                 ),
                               ),
+                              if (v2) ...[
+                                const SizedBox(height: 6),
+                                StatusPill(
+                                  status: _balanceStatusLabel(entry.status),
+                                  color: statusColor,
+                                ),
+                              ],
                               const SizedBox(height: 6),
                               Text(
                                 subtitle,

@@ -22,6 +22,7 @@ import '../../widgets/page_action_bar.dart'
     show PageActions, PageAction, pageActions;
 import '../../utils/notify.dart';
 import '../../app/app_theme.dart';
+import '../../widgets/status_pill.dart';
 
 class TransactionHistoryPage extends ConsumerStatefulWidget {
   const TransactionHistoryPage({super.key});
@@ -2919,6 +2920,9 @@ class _TransactionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final statusColor = _statusColor(context);
+    // V2: status as a soft pill beside the title instead of the side rail.
+    final v2 = AppColors.of(context).isV2;
+    final radius = BorderRadius.circular(v2 ? 16 : 12);
 
     final dt = item.ts.toLocal();
     final dateStr = DateFormat('yyyy-MM-dd HH:mm').format(dt);
@@ -2940,15 +2944,31 @@ class _TransactionCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontWeight: FontWeight.w900,
-            color: fg,
+        if (v2)
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: FontWeight.w700, color: fg),
+                ),
+              ),
+              const SizedBox(width: 8),
+              StatusPill(status: item.status, color: statusColor),
+            ],
+          )
+        else
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontWeight: FontWeight.w900,
+              color: fg,
+            ),
           ),
-        ),
         if ((item.username?.trim().isNotEmpty ?? false)) ...[
           const SizedBox(height: 6),
           Text(
@@ -2999,24 +3019,25 @@ class _TransactionCard extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: radius,
       child: Card(
         elevation: 0,
         // Both rows of a reconciled pair are tinted light red.
         color: item.reconciliation != null ? AppColors.of(context).failedBg : Theme.of(context).colorScheme.surface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: radius,
           side: BorderSide(color: AppColors.of(context).border),
         ),
         child: IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _StatusRail(
-                status: item.status,
-                color: statusColor,
-                fg: fg,
-              ),
+              if (!v2)
+                _StatusRail(
+                  status: item.status,
+                  color: statusColor,
+                  fg: fg,
+                ),
               Expanded(
                 child: Padding(
                   padding: EdgeInsets.all(wide ? 10 : 12),
