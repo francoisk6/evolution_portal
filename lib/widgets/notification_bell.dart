@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../app/app_theme.dart';
 import '../data/models/notification_models.dart';
 import '../routing/route_names.dart';
 import '../state/notification_provider.dart';
@@ -125,6 +126,7 @@ class _NotificationBellState extends ConsumerState<NotificationBell> {
   Widget build(BuildContext context) {
     final state = ref.watch(notificationCenterProvider);
     final unread = state.unreadCount;
+    final cs = Theme.of(context).colorScheme;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -136,14 +138,14 @@ class _NotificationBellState extends ConsumerState<NotificationBell> {
           height: 40,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFFBFD3FF), width: 2),
-            color: Colors.white,
+            border: Border.all(color: cs.primary.withValues(alpha: 0.30), width: 2),
+            color: cs.surface,
           ),
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              const Center(
-                child: Icon(Icons.notifications_none, color: Colors.black87),
+              Center(
+                child: Icon(Icons.notifications_none, color: cs.onSurface),
               ),
               if (unread > 0)
                 Positioned(
@@ -154,15 +156,15 @@ class _NotificationBellState extends ConsumerState<NotificationBell> {
                     height: 18,
                     constraints: const BoxConstraints(minWidth: 18),
                     decoration: BoxDecoration(
-                      color: Colors.red,
+                      color: cs.error,
                       borderRadius: BorderRadius.circular(9),
-                      border: Border.all(color: Colors.white, width: 1.5),
+                      border: Border.all(color: cs.surface, width: 1.5),
                     ),
                     child: Center(
                       child: Text(
                         unread > 99 ? '99+' : '$unread',
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: cs.onError,
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
                         ),
@@ -196,13 +198,16 @@ class _NotificationsPanel extends ConsumerWidget {
       430.0,
       MediaQuery.of(context).size.height * 0.72,
     );
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final ac = AppColors.of(context);
 
     return Container(
       height: panelHeight,
       decoration: BoxDecoration(
-        color: const Color(0xFFF5F5F5),
+        color: theme.scaffoldBackgroundColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFD8D8D8)),
+        border: Border.all(color: ac.border),
         boxShadow: const [
           BoxShadow(
             color: Color(0x22000000),
@@ -217,13 +222,13 @@ class _NotificationsPanel extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(16, 14, 12, 10),
             child: Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
                     'Notifications',
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
-                      color: Colors.black,
+                      color: cs.onSurface,
                     ),
                   ),
                 ),
@@ -258,7 +263,7 @@ class _NotificationsPanel extends ConsumerWidget {
                       children: [
                         Text(
                           state.error!,
-                          style: const TextStyle(color: Colors.red),
+                          style: TextStyle(color: cs.error),
                         ),
                         const SizedBox(height: 10),
                         OutlinedButton.icon(
@@ -277,9 +282,9 @@ class _NotificationsPanel extends ConsumerWidget {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Text(
+                        Text(
                           'No notifications yet.',
-                          style: TextStyle(color: Colors.black87),
+                          style: TextStyle(color: cs.onSurface),
                         ),
                         const SizedBox(height: 10),
                         OutlinedButton.icon(
@@ -411,12 +416,14 @@ class _NotificationTile extends StatelessWidget {
         : item.description.trim();
     final hasActions = item.actions.isNotEmpty;
     final canOpen = item.url.trim().isNotEmpty;
+    final cs = Theme.of(context).colorScheme;
+    final ac = AppColors.of(context);
 
     return Container(
       decoration: BoxDecoration(
-        color: unread ? const Color(0xFFF1EAD6) : const Color(0xFFF8F8F8),
+        color: unread ? ac.pendingBg : cs.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE0E0E0)),
+        border: Border.all(color: ac.border),
       ),
       child: Stack(
         children: [
@@ -427,9 +434,9 @@ class _NotificationTile extends StatelessWidget {
               bottom: 0,
               child: Container(
                 width: 3,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFFFB300),
-                  borderRadius: BorderRadius.only(
+                decoration: BoxDecoration(
+                  color: ac.pending,
+                  borderRadius: const BorderRadius.only(
                     topLeft: Radius.circular(12),
                     bottomLeft: Radius.circular(12),
                   ),
@@ -453,8 +460,8 @@ class _NotificationTile extends StatelessWidget {
                         Expanded(
                           child: Text(
                             title,
-                            style: const TextStyle(
-                              color: Colors.black,
+                            style: TextStyle(
+                              color: cs.onSurface,
                               fontWeight: FontWeight.w700,
                               fontSize: 14,
                               height: 1.25,
@@ -467,9 +474,9 @@ class _NotificationTile extends StatelessWidget {
                             child: Text(
                               when,
                               textAlign: TextAlign.right,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
-                                color: Color(0xFF666666),
+                                color: ac.muted,
                                 height: 1.15,
                               ),
                             ),
@@ -478,9 +485,9 @@ class _NotificationTile extends StatelessWidget {
                           tooltip: 'Delete',
                           visualDensity: VisualDensity.compact,
                           onPressed: isDeleteDisabled ? null : onDelete,
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.delete,
-                            color: Colors.redAccent,
+                            color: cs.error,
                           ),
                         ),
                       ],
@@ -488,9 +495,9 @@ class _NotificationTile extends StatelessWidget {
                     const SizedBox(height: 6),
                     Text(
                       body,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
-                        color: Colors.black87,
+                        color: cs.onSurface,
                         height: 1.35,
                       ),
                     ),
@@ -501,7 +508,7 @@ class _NotificationTile extends StatelessWidget {
                         runSpacing: 8,
                         children: item.actions.map((action) {
                           final loading = isActionLoading(action.key);
-                          final style = _resolveButtonStyle(action.style);
+                          final style = _resolveButtonStyle(context, action.style);
                           return FilledButton(
                             onPressed: loading ? null : () => onAction(action),
                             style: style,
@@ -531,19 +538,26 @@ class _NotificationTile extends StatelessWidget {
     );
   }
 
-  ButtonStyle _resolveButtonStyle(String rawStyle) {
+  ButtonStyle _resolveButtonStyle(BuildContext context, String rawStyle) {
     final style = rawStyle.trim().toLowerCase();
-    Color background = const Color(0xFF1976D2);
-    Color foreground = Colors.white;
+    final cs = Theme.of(context).colorScheme;
+    final ac = AppColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    Color background = cs.primary;
+    Color foreground = cs.onPrimary;
 
     if (style == 'success') {
-      background = const Color(0xFF2E7D32);
+      background = ac.success;
     } else if (style == 'danger' || style == 'error') {
-      background = const Color(0xFFC62828);
+      background = ac.failed;
     } else if (style == 'warning') {
-      background = const Color(0xFFED6C02);
+      background = ac.pending;
     } else if (style == 'secondary') {
-      background = const Color(0xFF5F6368);
+      background = ac.muted;
+    }
+    // Status colours are light in dark mode, so their text goes dark.
+    if (background != cs.primary) {
+      foreground = dark ? const Color(0xFF111418) : Colors.white;
     }
 
     return FilledButton.styleFrom(

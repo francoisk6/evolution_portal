@@ -9,7 +9,7 @@ class ErrorMessage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       message,
-      style: const TextStyle(color: Colors.red, fontSize: 14),
+      style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 14),
       textAlign: TextAlign.center,
     );
   }

@@ -15,6 +15,7 @@ class TopBar extends ConsumerWidget {
   const TopBar({super.key});
 
   Widget _adminButton(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: InkWell(
@@ -25,11 +26,11 @@ class TopBar extends ConsumerWidget {
           height: 40,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFFBFD3FF), width: 2),
-            color: Colors.white,
+            border: Border.all(color: cs.primary.withValues(alpha: 0.30), width: 2),
+            color: cs.surface,
           ),
-          child: const Center(
-            child: Icon(Icons.admin_panel_settings_outlined, color: Colors.black87),
+          child: Center(
+            child: Icon(Icons.admin_panel_settings_outlined, color: cs.onSurface),
           ),
         ),
       ),

@@ -736,6 +736,9 @@ class _AppScaffoldState extends ConsumerState<AppScaffold> {
         // NOT derive isHome from it.
         final isHome =
             (Uri.tryParse(widget.location)?.path ?? widget.location) == R.home;
+        // V2 on wide screens: side menu instead of the bottom bar.
+        final sideNav = useSideNav(
+            context, ref.watch(sessionProvider.select((s) => s.appDesign)));
 
         Widget buildNavStrip() {
           return ValueListenableBuilder<PageNavConfig?>(
@@ -803,22 +806,31 @@ class _AppScaffoldState extends ConsumerState<AppScaffold> {
                 preferredSize: Size.fromHeight(kToolbarHeight),
                 child: TopBar(),
               ),
-              body: Column(
+              body: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  buildNavStrip(),
-                  const SizedBox(height: 6),
+                  if (sideNav) SideNav(location: loc),
                   Expanded(
-                    child: KeyedSubtree(
-                      key: _scrollRootKey,
-                      child: NotificationListener<ScrollNotification>(
-                        onNotification: _onScrollNotification,
-                        child: widget.body,
-                      ),
+                    child: Column(
+                      children: [
+                        buildNavStrip(),
+                        const SizedBox(height: 6),
+                        Expanded(
+                          child: KeyedSubtree(
+                            key: _scrollRootKey,
+                            child: NotificationListener<ScrollNotification>(
+                              onNotification: _onScrollNotification,
+                              child: widget.body,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
-              bottomNavigationBar: BottomNav(location: loc),
+              bottomNavigationBar:
+                  sideNav ? null : BottomNav(location: loc),
             ),
 
             // Scroll-to-top icon (only appears once there is vertical scroll).

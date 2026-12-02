@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/app_theme.dart';
 import '../services/api_service.dart';
 import '../state/current_balance_provider.dart';
 import '../state/currency_provider.dart';
@@ -245,7 +246,7 @@ class _BackChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const red = Color(0xFFDC3545);
+    final red = AppColors.of(context).failed;
     final bg = enabled ? red.withValues(alpha: .10) : red.withValues(alpha: .06);
     final bd = enabled ? red.withValues(alpha: .35) : red.withValues(alpha: .22);
 
@@ -259,7 +260,7 @@ class _BackChip extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: bd),
         ),
-        child: const Text(
+        child: Text(
           'Back',
           style: TextStyle(
             fontSize: 12,
@@ -287,9 +288,9 @@ class _NextChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const green = Color(0xFF28A745);
+    final green = AppColors.of(context).success;
     // UX: when Next is disabled, show a neutral grey arrow (not green).
-    const disabled = Color(0xFF9AA0A6);
+    final disabled = AppColors.of(context).muted;
 
     final Color iconColor = enabled ? green : disabled;
     final Color bg = enabled
@@ -316,7 +317,7 @@ class _NextChip extends StatelessWidget {
           border: Border.all(color: bd),
         ),
         child: loading
-            ? const SizedBox(
+            ? SizedBox(
                 width: 16,
                 height: 16,
                 child: CircularProgressIndicator(
@@ -367,7 +368,7 @@ class _SkeletonChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: cs.surface.withValues(alpha: .7),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.black12),
+        border: Border.all(color: AppColors.of(context).border),
       ),
       child: const SizedBox(width: 86, height: 14),
     );
@@ -381,19 +382,20 @@ class _ErrorChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final err = Theme.of(context).colorScheme.error;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.red.withValues(alpha: .08),
+        color: err.withValues(alpha: .08),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.red.withValues(alpha: .25)),
+        border: Border.all(color: err.withValues(alpha: .25)),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        const Icon(Icons.error_outline, size: 16, color: Colors.red),
+        Icon(Icons.error_outline, size: 16, color: err),
         const SizedBox(width: 6),
         Text(
           message,
-          style: const TextStyle(fontSize: 12, color: Colors.red),
+          style: TextStyle(fontSize: 12, color: err),
         ),
         const SizedBox(width: 10),
         TextButton.icon(
@@ -433,7 +435,7 @@ class _CurrencyChip extends StatelessWidget {
         ? cs.primary.withValues(alpha: .15)
         : cs.surface.withValues(alpha: .7);
     final fg = active ? cs.primary : cs.onSurface.withValues(alpha: .9);
-    final bd = active ? cs.primary.withValues(alpha: .35) : Colors.black12;
+    final bd = active ? cs.primary.withValues(alpha: .35) : AppColors.of(context).border;
 
     return InkWell(
       onTap: onTap,

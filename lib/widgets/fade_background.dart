@@ -5,6 +5,6 @@ class FadeBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const ColoredBox(color: Colors.white);
+    return ColoredBox(color: Theme.of(context).scaffoldBackgroundColor);
   }
 }
