@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../data/models/pricing_group.dart';
 import '../../../services/pricing_group_service.dart';
 import 'pricing_group_widgets.dart';
+import '../../../app/app_theme.dart';
 
 /// One dealer's own filter on one group.
 ///
@@ -356,7 +357,7 @@ class _PricingRuleGridState extends State<PricingRuleGrid> {
   Widget build(BuildContext context) {
     final book = widget.book;
     final rows = _rows;
-    final grey = Colors.grey.shade600;
+    final grey = AppColors.of(context).muted;
     final marked = book.count(_kind);
     final changed = book.changedCount(_kind);
 
@@ -455,7 +456,7 @@ class _PricingRuleGridState extends State<PricingRuleGrid> {
         ),
         if (_error != null)
           Card(
-            color: const Color(0xFFFEF2F2),
+            color: AppColors.of(context).failedBg,
             child: ListTile(
               dense: true,
               title: Text(_error!),
@@ -587,7 +588,7 @@ class _ExpandableRuleState extends State<_ExpandableRule> {
           Container(
             margin: const EdgeInsets.only(left: 14, bottom: 6),
             padding: const EdgeInsets.only(left: 10),
-            decoration: BoxDecoration(border: Border(left: BorderSide(color: Colors.grey.shade300, width: 2))),
+            decoration: BoxDecoration(border: Border(left: BorderSide(color: AppColors.of(context).border, width: 2))),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -595,14 +596,14 @@ class _ExpandableRuleState extends State<_ExpandableRule> {
                 if (_error != null)
                   ListTile(
                     dense: true,
-                    title: Text(_error!, style: const TextStyle(color: Color(0xFFB91C1C))),
+                    title: Text(_error!, style: TextStyle(color: AppColors.of(context).failed)),
                     trailing: TextButton(onPressed: _loadMore, child: const Text('Retry')),
                   ),
                 if (_loaded && _children.isEmpty && _error == null)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Text('No ${childKind.title.toLowerCase()} of this group inside.',
-                        style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600)),
+                        style: TextStyle(fontSize: 12.5, color: AppColors.of(context).muted)),
                   ),
                 for (final c in _children)
                   _ExpandableRule(
@@ -651,10 +652,10 @@ class _RuleItemRow extends StatelessWidget {
     final r = row;
     final res = _resolveRule(book, r);
     final changed = r.ids.any((id) => book.isChanged(r.kind, id));
-    final grey = Colors.grey.shade600;
-    const green = Color(0xFF1E7E34);
-    const red = Color(0xFFB91C1C);
-    const blue = Color(0xFF2563EB);
+    final grey = AppColors.of(context).muted;
+    final green = AppColors.of(context).success;
+    final red = AppColors.of(context).failed;
+    final blue = Theme.of(context).colorScheme.primary;
 
     final (chipText, chipColor) = switch ((res.own, res.inherited)) {
       (pricingRuleOnly, _) => ('Only', green),
@@ -738,9 +739,9 @@ class _RuleItemRow extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
       decoration: BoxDecoration(
-        color: changed ? const Color(0xFFFFFBEB) : Colors.white,
+        color: changed ? AppColors.of(context).pendingBg : Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: changed ? const Color(0xFFF59E0B) : Colors.grey.shade300),
+        border: Border.all(color: changed ? const Color(0xFFF59E0B) : AppColors.of(context).border),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

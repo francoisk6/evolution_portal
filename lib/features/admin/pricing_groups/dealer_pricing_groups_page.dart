@@ -9,6 +9,7 @@ import '../../../state/session_provider.dart';
 import 'pricing_group_widgets.dart';
 import 'pricing_overview_grid.dart';
 import 'pricing_rule_grid.dart';
+import '../../../app/app_theme.dart';
 
 /// Admin › Dealer pricing groups: pick a dealer.
 class DealerPricingListPage extends ConsumerStatefulWidget {
@@ -91,7 +92,7 @@ class _DealerPricingListPageState extends ConsumerState<DealerPricingListPage> {
               ),
               const SizedBox(height: 4),
               Text('Pick a dealer to turn groups on or off and choose Only / Except items.',
-                  style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700)),
+                  style: TextStyle(fontSize: 12.5, color: AppColors.of(context).muted)),
               const SizedBox(height: 12),
               TextField(
                 controller: _searchCtl,
@@ -110,7 +111,7 @@ class _DealerPricingListPageState extends ConsumerState<DealerPricingListPage> {
               if (_loading && _dealers == null) const LinearProgressIndicator(),
               if (_error != null)
                 Card(
-                  color: const Color(0xFFFEF2F2),
+                  color: AppColors.of(context).failedBg,
                   child: ListTile(
                     title: Text(_error!),
                     trailing: TextButton(onPressed: _load, child: const Text('Retry')),
@@ -119,16 +120,16 @@ class _DealerPricingListPageState extends ConsumerState<DealerPricingListPage> {
               if (_dealers != null && dealers.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 32),
-                  child: Center(child: Text('No dealers found.', style: TextStyle(color: Colors.grey.shade600))),
+                  child: Center(child: Text('No dealers found.', style: TextStyle(color: AppColors.of(context).muted))),
                 ),
               for (final d in dealers)
                 Card(
                   elevation: 0,
-                  color: Colors.white,
+                  color: Theme.of(context).colorScheme.surface,
                   margin: const EdgeInsets.only(bottom: 8),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
-                    side: BorderSide(color: Colors.grey.shade300),
+                    side: BorderSide(color: AppColors.of(context).border),
                   ),
                   child: ListTile(
                     onTap: () => _open(d),
@@ -140,7 +141,7 @@ class _DealerPricingListPageState extends ConsumerState<DealerPricingListPage> {
                         ),
                         if (!d.isActiveUser) ...[
                           const SizedBox(width: 6),
-                          const PricingInfoChip('inactive', color: Color(0xFF6B7280)),
+                          PricingInfoChip('inactive', color: AppColors.of(context).muted),
                         ],
                       ],
                     ),
@@ -152,7 +153,7 @@ class _DealerPricingListPageState extends ConsumerState<DealerPricingListPage> {
                               spacing: 6,
                               runSpacing: 4,
                               children: [
-                                for (final g in d.activeGroups) PricingInfoChip(g, color: const Color(0xFF2563EB)),
+                                for (final g in d.activeGroups) PricingInfoChip(g, color: Theme.of(context).colorScheme.primary),
                               ],
                             ),
                     ),
@@ -293,7 +294,7 @@ class _DealerPricingGroupsPageState extends State<DealerPricingGroupsPage> {
                         children: [
                           if (_error != null)
                             Card(
-                              color: const Color(0xFFFEF2F2),
+                              color: AppColors.of(context).failedBg,
                               child: ListTile(
                                 title: Text(_error!),
                                 trailing: TextButton(onPressed: _load, child: const Text('Retry')),
@@ -305,13 +306,13 @@ class _DealerPricingGroupsPageState extends State<DealerPricingGroupsPage> {
                                 if (d.user.fullName.isNotEmpty) d.user.fullName,
                                 if (!d.user.isActiveUser) 'inactive user (groups still apply)',
                               ].join(' · '),
-                              style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700),
+                              style: TextStyle(fontSize: 12.5, color: AppColors.of(context).muted),
                             ),
                             const SizedBox(height: 6),
                             Text(
                               'Turn on the groups this dealer should follow. Two groups that are on may not give the '
                               'same item - when they would, you choose which group keeps it.',
-                              style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700),
+                              style: TextStyle(fontSize: 12.5, color: AppColors.of(context).muted),
                             ),
                             const SizedBox(height: 12),
                             if (d.groups.isEmpty)
@@ -319,7 +320,7 @@ class _DealerPricingGroupsPageState extends State<DealerPricingGroupsPage> {
                                 padding: const EdgeInsets.symmetric(vertical: 32),
                                 child: Center(
                                   child: Text('No pricing groups exist yet.',
-                                      style: TextStyle(color: Colors.grey.shade600)),
+                                      style: TextStyle(color: AppColors.of(context).muted)),
                                 ),
                               ),
                             for (final link in d.groups) _linkCard(link),
@@ -334,7 +335,7 @@ class _DealerPricingGroupsPageState extends State<DealerPricingGroupsPage> {
                     Text(
                       'Every item and the group that prices it for ${widget.username}. '
                       'Tap a category or product to open what is inside.',
-                      style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700),
+                      style: TextStyle(fontSize: 12.5, color: AppColors.of(context).muted),
                     ),
                     const SizedBox(height: 12),
                     PricingOverviewGrid(key: ValueKey(_version), userId: widget.userId),
@@ -351,14 +352,14 @@ class _DealerPricingGroupsPageState extends State<DealerPricingGroupsPage> {
   Widget _linkCard(PricingUserLink link) {
     final busy = _busyGroups.contains(link.group.id);
     final on = link.active;
-    final accent = on ? const Color(0xFF1E7E34) : Colors.grey.shade500;
+    final accent = on ? AppColors.of(context).success : AppColors.of(context).muted;
     return Card(
       elevation: 0,
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.surface,
       margin: const EdgeInsets.only(bottom: 8),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: on ? accent.withValues(alpha: .5) : Colors.grey.shade300),
+        side: BorderSide(color: on ? accent.withValues(alpha: .5) : AppColors.of(context).border),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 8, 10),
@@ -383,9 +384,9 @@ class _DealerPricingGroupsPageState extends State<DealerPricingGroupsPage> {
               spacing: 6,
               runSpacing: 6,
               children: [
-                PricingInfoChip(link.group.percentLabel, color: const Color(0xFF1E7E34)),
+                PricingInfoChip(link.group.percentLabel, color: AppColors.of(context).success),
                 PricingInfoChip('${link.scopeCount} brand(s)', icon: Icons.sell_outlined),
-                if (on) PricingInfoChip('${link.managedRows} managed', color: const Color(0xFF2563EB)),
+                if (on) PricingInfoChip('${link.managedRows} managed', color: Theme.of(context).colorScheme.primary),
               ],
             ),
             const SizedBox(height: 4),
@@ -394,7 +395,7 @@ class _DealerPricingGroupsPageState extends State<DealerPricingGroupsPage> {
                 Expanded(
                   child: Text(
                     link.ruleLabel,
-                    style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                    style: TextStyle(fontSize: 12, color: AppColors.of(context).muted),
                   ),
                 ),
                 TextButton.icon(
@@ -525,7 +526,7 @@ class _LinkRulePageState extends State<_LinkRulePage> {
                 runSpacing: 6,
                 children: [
                   PricingInfoChip(widget.link.active ? 'On' : 'Off',
-                      color: widget.link.active ? const Color(0xFF1E7E34) : const Color(0xFF6B7280)),
+                      color: widget.link.active ? AppColors.of(context).success : AppColors.of(context).muted),
                   PricingInfoChip('Gets ${widget.link.scopeCount} brand(s) now', icon: Icons.sell_outlined),
                 ],
               ),
@@ -533,7 +534,7 @@ class _LinkRulePageState extends State<_LinkRulePage> {
               Text(
                 'Items not marked keep following the group. The most specific row wins: '
                 'brand › product › category. Tap a row to open what is inside it.',
-                style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700),
+                style: TextStyle(fontSize: 12.5, color: AppColors.of(context).muted),
               ),
               const SizedBox(height: 12),
               PricingRuleGrid(
@@ -547,7 +548,7 @@ class _LinkRulePageState extends State<_LinkRulePage> {
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(
                     '${widget.link.hiddenEntryCount} item(s) set by a superuser are not shown; they are kept.',
-                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                    style: TextStyle(fontSize: 12, color: AppColors.of(context).muted),
                   ),
                 ),
             ],

@@ -7,6 +7,7 @@ import '../../../state/session_provider.dart';
 import 'dealer_pricing_groups_page.dart';
 import 'pricing_group_widgets.dart';
 import 'pricing_item_grid.dart';
+import '../../../app/app_theme.dart';
 
 /// Admin › Pricing groups: list + editor.
 class PricingGroupsPage extends ConsumerStatefulWidget {
@@ -106,7 +107,7 @@ class _PricingGroupsPageState extends ConsumerState<PricingGroupsPage> {
               Text(
                 'A group holds categories, products and brands, each with its own dealer % and selling %. '
                 'Turn it on for a dealer and those percentages are applied to the dealer\'s brands.',
-                style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700),
+                style: TextStyle(fontSize: 12.5, color: AppColors.of(context).muted),
               ),
               const SizedBox(height: 12),
               TextField(
@@ -124,9 +125,9 @@ class _PricingGroupsPageState extends ConsumerState<PricingGroupsPage> {
               if (_loading && _data == null) const LinearProgressIndicator(),
               if (_error != null)
                 Card(
-                  color: const Color(0xFFFEF2F2),
+                  color: AppColors.of(context).failedBg,
                   child: ListTile(
-                    leading: const Icon(Icons.error_outline, color: Color(0xFFB91C1C)),
+                    leading: Icon(Icons.error_outline, color: AppColors.of(context).failed),
                     title: Text(_error!),
                     trailing: TextButton(onPressed: _load, child: const Text('Retry')),
                   ),
@@ -136,7 +137,7 @@ class _PricingGroupsPageState extends ConsumerState<PricingGroupsPage> {
                   padding: const EdgeInsets.symmetric(vertical: 32),
                   child: Center(
                     child: Text('No pricing groups yet.',
-                        style: TextStyle(color: Colors.grey.shade600)),
+                        style: TextStyle(color: AppColors.of(context).muted)),
                   ),
                 ),
               for (final g in groups) _GroupCard(group: g, onTap: () => _openEditor(groupId: g.id)),
@@ -159,11 +160,11 @@ class _GroupCard extends StatelessWidget {
     final c = group.counts;
     return Card(
       elevation: 0,
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.surface,
       margin: const EdgeInsets.only(bottom: 8),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.grey.shade300),
+        side: BorderSide(color: AppColors.of(context).border),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -183,11 +184,11 @@ class _GroupCard extends StatelessWidget {
                       spacing: 6,
                       runSpacing: 6,
                       children: [
-                        PricingInfoChip(group.percentLabel, color: const Color(0xFF1E7E34)),
+                        PricingInfoChip(group.percentLabel, color: AppColors.of(context).success),
                         PricingInfoChip(c.itemsLabel, icon: Icons.category_outlined),
                         PricingInfoChip('${c.membersActive} active / ${c.membersTotal} members',
                             icon: Icons.people_outline,
-                            color: const Color(0xFF2563EB)),
+                            color: Theme.of(context).colorScheme.primary),
                       ],
                     ),
                   ],
@@ -370,7 +371,7 @@ class _PricingGroupEditorPageState extends State<PricingGroupEditorPage> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB91C1C)),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.of(context).failed),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Delete'),
           ),
@@ -491,7 +492,7 @@ class _PricingGroupEditorPageState extends State<PricingGroupEditorPage> {
                   children: [
                     if (_error != null)
                       Card(
-                        color: const Color(0xFFFEF2F2),
+                        color: AppColors.of(context).failedBg,
                         child: ListTile(
                           title: Text(_error!),
                           trailing: TextButton(onPressed: _load, child: const Text('Retry')),
@@ -529,7 +530,7 @@ class _PricingGroupEditorPageState extends State<PricingGroupEditorPage> {
                       child: Text(
                         'Multipliers: 1.05 = +5%. Blank all the way up = keep the dealer\'s current value '
                         '(new rows then use the standard percentage).',
-                        style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                        style: TextStyle(fontSize: 12, color: AppColors.of(context).muted),
                       ),
                     ),
                     if (_groupId == null || d != null)
@@ -538,7 +539,7 @@ class _PricingGroupEditorPageState extends State<PricingGroupEditorPage> {
                       Text(
                         '${d!.group.items!.hiddenItemCount} item(s) added by a superuser are not shown to you; '
                         'they are kept when you save.',
-                        style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                        style: TextStyle(fontSize: 12, color: AppColors.of(context).muted),
                       ),
                     if (d != null) ...[
                       const SizedBox(height: 16),
@@ -553,7 +554,7 @@ class _PricingGroupEditorPageState extends State<PricingGroupEditorPage> {
 
   Widget _statusCard(PricingGroupDetail d) {
     final ok = d.inSync;
-    final color = ok ? const Color(0xFF1E7E34) : const Color(0xFFB45309);
+    final color = ok ? AppColors.of(context).success : AppColors.of(context).pending;
     return Card(
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 14),
@@ -587,10 +588,10 @@ class _PricingGroupEditorPageState extends State<PricingGroupEditorPage> {
   Widget _membersCard(PricingGroupDetail d) {
     return Card(
       elevation: 0,
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.grey.shade300),
+        side: BorderSide(color: AppColors.of(context).border),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
@@ -603,20 +604,20 @@ class _PricingGroupEditorPageState extends State<PricingGroupEditorPage> {
               padding: const EdgeInsets.only(top: 2, bottom: 4),
               child: Text(
                 'Turn the group on or off per dealer from Admin › Dealer pricing groups.',
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                style: TextStyle(fontSize: 12, color: AppColors.of(context).muted),
               ),
             ),
             if (d.members.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text('No members yet.', style: TextStyle(color: Colors.grey.shade500)),
+                child: Text('No members yet.', style: TextStyle(color: AppColors.of(context).muted)),
               ),
             for (final m in d.members)
               ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(m.active ? Icons.toggle_on : Icons.toggle_off_outlined,
-                    color: m.active ? const Color(0xFF1E7E34) : Colors.grey),
+                    color: m.active ? AppColors.of(context).success : AppColors.of(context).muted),
                 title: Text(m.username, style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text([
                   if (m.fullName.isNotEmpty) m.fullName,
@@ -712,10 +713,10 @@ class _HistorySheetState extends State<_HistorySheet> {
               const Text('History',
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
               Text('Only the most recent change can be undone.',
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                  style: TextStyle(fontSize: 12, color: AppColors.of(context).muted)),
               const SizedBox(height: 8),
               if (_busy) const LinearProgressIndicator(minHeight: 2),
-              if (_error != null) Text(_error!, style: const TextStyle(color: Color(0xFFB91C1C))),
+              if (_error != null) Text(_error!, style: TextStyle(color: AppColors.of(context).failed)),
               if (logs == null && _error == null)
                 const Expanded(child: Center(child: CircularProgressIndicator())),
               if (logs != null)
@@ -723,7 +724,7 @@ class _HistorySheetState extends State<_HistorySheet> {
                   child: logs.isEmpty
                       ? Center(
                           child: Text('No changes yet.',
-                              style: TextStyle(color: Colors.grey.shade600)))
+                              style: TextStyle(color: AppColors.of(context).muted)))
                       : ListView.separated(
                           itemCount: logs.length,
                           separatorBuilder: (_, __) => const Divider(height: 1),

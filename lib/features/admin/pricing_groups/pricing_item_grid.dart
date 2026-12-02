@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../data/models/pricing_group.dart';
 import '../../../services/pricing_group_service.dart';
 import 'pricing_group_widgets.dart';
+import '../../../app/app_theme.dart';
 
 /// Per-item percentages of a pricing group.
 ///
@@ -508,7 +509,7 @@ class _PricingItemGridState extends State<PricingItemGrid> {
   Widget build(BuildContext context) {
     final book = widget.book;
     final rows = _rows;
-    final grey = Colors.grey.shade600;
+    final grey = AppColors.of(context).muted;
     final inGroup = book.count(_kind);
     final changed = book.changedCount(_kind);
 
@@ -610,7 +611,7 @@ class _PricingItemGridState extends State<PricingItemGrid> {
         ),
         if (_error != null)
           Card(
-            color: const Color(0xFFFEF2F2),
+            color: AppColors.of(context).failedBg,
             child: ListTile(
               dense: true,
               title: Text(_error!),
@@ -726,7 +727,7 @@ class _ExpandableItemState extends State<_ExpandableItem> {
   Widget build(BuildContext context) {
     final r = widget.row;
     final childKind = _childKind;
-    final grey = Colors.grey.shade600;
+    final grey = AppColors.of(context).muted;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -742,7 +743,7 @@ class _ExpandableItemState extends State<_ExpandableItem> {
             margin: const EdgeInsets.only(left: 14, bottom: 6),
             padding: const EdgeInsets.only(left: 10),
             decoration: BoxDecoration(
-              border: Border(left: BorderSide(color: Colors.grey.shade300, width: 2)),
+              border: Border(left: BorderSide(color: AppColors.of(context).border, width: 2)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -751,7 +752,7 @@ class _ExpandableItemState extends State<_ExpandableItem> {
                 if (_error != null)
                   ListTile(
                     dense: true,
-                    title: Text(_error!, style: const TextStyle(color: Color(0xFFB91C1C))),
+                    title: Text(_error!, style: TextStyle(color: AppColors.of(context).failed)),
                     trailing: TextButton(onPressed: _loadMore, child: const Text('Retry')),
                   ),
                 if (_loaded && _children.isEmpty && _error == null)
@@ -858,13 +859,13 @@ class _ItemRowState extends State<_ItemRow> {
     final res = _resolve(widget.book, r);
     _syncControllers(res.own);
     final changed = r.ids.any((id) => widget.book.isChanged(r.kind, id));
-    final grey = Colors.grey.shade600;
+    final grey = AppColors.of(context).muted;
 
     final (chipText, chipColor) = switch (res.state) {
-      _RowState.inGroup => ('In group', const Color(0xFF1E7E34)),
-      _RowState.excluded => ('Excluded', const Color(0xFFB91C1C)),
-      _RowState.covered => ('Via ${res.coveredBy}', const Color(0xFF2563EB)),
-      _RowState.none => ('Not in group', Colors.grey.shade600),
+      _RowState.inGroup => ('In group', AppColors.of(context).success),
+      _RowState.excluded => ('Excluded', AppColors.of(context).failed),
+      _RowState.covered => ('Via ${res.coveredBy}', Theme.of(context).colorScheme.primary),
+      _RowState.none => ('Not in group', AppColors.of(context).muted),
     };
 
     final menu = <PopupMenuEntry<String>>[
@@ -966,9 +967,9 @@ class _ItemRowState extends State<_ItemRow> {
       margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
       decoration: BoxDecoration(
-        color: changed ? const Color(0xFFFFFBEB) : Colors.white,
+        color: changed ? AppColors.of(context).pendingBg : Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: changed ? const Color(0xFFF59E0B) : Colors.grey.shade300),
+        border: Border.all(color: changed ? const Color(0xFFF59E0B) : AppColors.of(context).border),
       ),
       child: LayoutBuilder(builder: (context, c) {
         if (c.maxWidth >= 640) {
@@ -1076,11 +1077,11 @@ class _BulkPercentDialogState extends State<_BulkPercentDialog> {
             ]),
             const SizedBox(height: 8),
             Text('Rows not in the group yet are added. Multipliers: 1.05 = +5%.',
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                style: TextStyle(fontSize: 12, color: AppColors.of(context).muted)),
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
-                child: Text(_error!, style: const TextStyle(color: Color(0xFFB91C1C), fontSize: 12.5)),
+                child: Text(_error!, style: TextStyle(color: AppColors.of(context).failed, fontSize: 12.5)),
               ),
           ],
         ),

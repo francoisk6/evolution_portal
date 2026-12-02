@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../data/models/pricing_group.dart';
 import '../../../services/pricing_group_service.dart';
+import '../../../app/app_theme.dart';
 
 /// Shared pieces of the pricing-group screens.
 
@@ -16,7 +17,7 @@ void showPricingSnack(BuildContext context, String message, {bool error = false}
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
       content: Text(message),
-      backgroundColor: error ? const Color(0xFFB91C1C) : null,
+      backgroundColor: error ? AppColors.of(context).failed : null,
       duration: Duration(seconds: error ? 6 : 4),
     ));
 }
@@ -25,7 +26,7 @@ Future<void> showPricingError(BuildContext context, Object e) {
   return showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
-      icon: const Icon(Icons.error_outline, color: Color(0xFFB91C1C)),
+      icon: Icon(Icons.error_outline, color: AppColors.of(context).failed),
       title: const Text('Not saved'),
       content: SingleChildScrollView(child: Text(friendlyPricingError(e))),
       actions: [
@@ -59,7 +60,7 @@ Future<bool> confirmPricingPreview(
                   child: Text(
                     '${preview.prunedCount} item(s) will be dropped: they change nothing '
                     '(a broader item already decides them).',
-                    style: const TextStyle(fontSize: 12.5, color: Color(0xFF92400E)),
+                    style: TextStyle(fontSize: 12.5, color: AppColors.of(context).pending),
                   ),
                 ),
               if (preview.moves.isNotEmpty) ...[
@@ -157,13 +158,13 @@ class _OverlapDialogState extends State<_OverlapDialog> {
       margin: const EdgeInsets.only(top: 8),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: selected ? color : Colors.grey.shade300, width: selected ? 1.5 : 1),
+        side: BorderSide(color: selected ? color : AppColors.of(context).border, width: selected ? 1.5 : 1),
       ),
       child: ListTile(
         dense: true,
         onTap: () => setState(() => _mode = value),
         leading: Icon(selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-            color: selected ? color : Colors.grey.shade500),
+            color: selected ? color : AppColors.of(context).muted),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
         subtitle: Text(subtitle, style: const TextStyle(fontSize: 12)),
       ),
@@ -177,7 +178,7 @@ class _OverlapDialogState extends State<_OverlapDialog> {
     final users = {for (final c in list) c.username};
     final who = users.length == 1 ? users.first : '${users.length} dealers';
     return AlertDialog(
-      icon: const Icon(Icons.call_split, color: Color(0xFFB45309)),
+      icon: Icon(Icons.call_split, color: AppColors.of(context).pending),
       title: const Text('Already in another group'),
       content: SizedBox(
         width: 480,
@@ -195,11 +196,11 @@ class _OverlapDialogState extends State<_OverlapDialog> {
                   child: Text(
                     '• ${users.length > 1 ? '${c.username} · ' : ''}"${c.otherGroupName}": '
                     '${c.brandCount} brand(s) - ${c.brandsLabel}',
-                    style: TextStyle(fontSize: 12.5, color: Colors.grey.shade800),
+                    style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurface),
                   ),
                 ),
               if (more > 0)
-                Text('+$more more', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                Text('+$more more', style: TextStyle(fontSize: 12, color: AppColors.of(context).muted)),
               if (widget.allowKeep) ...[
                 _option('move', 'Move them to "${widget.groupName}"',
                     'They are excluded from $_others for $who.'),
@@ -216,7 +217,7 @@ class _OverlapDialogState extends State<_OverlapDialog> {
                 ),
               const SizedBox(height: 8),
               Text('You will see a preview before anything is saved.',
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                  style: TextStyle(fontSize: 12, color: AppColors.of(context).muted)),
             ],
           ),
         ),
@@ -240,7 +241,7 @@ class PricingMovesPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const amber = Color(0xFFB45309);
+    final amber = AppColors.of(context).pending;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(12),
@@ -327,7 +328,7 @@ class PricingInfoChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = color ?? Colors.grey.shade700;
+    final c = color ?? AppColors.of(context).muted;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(

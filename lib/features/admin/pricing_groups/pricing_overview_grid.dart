@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../data/models/pricing_group.dart';
 import '../../../services/pricing_group_service.dart';
 import 'pricing_group_widgets.dart';
+import '../../../app/app_theme.dart';
 
 /// One dealer x every group, item by item (read-only): which group prices
 /// what for this dealer, and what is left to be priced by hand.
@@ -14,9 +15,6 @@ const _typeW = 78.0;
 const _groupW = 96.0;
 const _pctW = 130.0;
 
-const _green = Color(0xFF1E7E34);
-const _blue = Color(0xFF2563EB);
-const _amber = Color(0xFFB45309);
 
 PricingItemKind? _childKindOf(PricingItemKind k) => switch (k) {
       PricingItemKind.category => PricingItemKind.product,
@@ -107,7 +105,7 @@ class _PricingOverviewGridState extends State<PricingOverviewGrid> {
 
   @override
   Widget build(BuildContext context) {
-    final grey = Colors.grey.shade600;
+    final grey = AppColors.of(context).muted;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -188,8 +186,8 @@ class _PricingOverviewGridState extends State<PricingOverviewGrid> {
             spacing: 14,
             runSpacing: 4,
             children: [
-              _legend(const Icon(Icons.check_circle, size: 15, color: _green), 'priced by this group'),
-              _legend(const Text('2/5', style: TextStyle(fontSize: 12, color: _blue, fontWeight: FontWeight.w800)),
+              _legend(Icon(Icons.check_circle, size: 15, color: AppColors.of(context).success), 'priced by this group'),
+              _legend(Text('2/5', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w800)),
                   'some of its brands'),
               _legend(Icon(Icons.radio_button_unchecked, size: 14, color: grey),
                   'in the group, not for this dealer (off / Except / outside Only)'),
@@ -198,7 +196,7 @@ class _PricingOverviewGridState extends State<PricingOverviewGrid> {
         ),
         if (_error != null)
           Card(
-            color: const Color(0xFFFEF2F2),
+            color: AppColors.of(context).failedBg,
             child: ListTile(
               dense: true,
               title: Text(_error!),
@@ -217,9 +215,9 @@ class _PricingOverviewGridState extends State<PricingOverviewGrid> {
         if (_rows.isNotEmpty)
           Container(
             decoration: BoxDecoration(
-              border: Border.all(color: Colors.grey.shade300),
+              border: Border.all(color: AppColors.of(context).border),
               borderRadius: BorderRadius.circular(10),
-              color: Colors.white,
+              color: Theme.of(context).colorScheme.surface,
             ),
             clipBehavior: Clip.antiAlias,
             child: SingleChildScrollView(
@@ -264,7 +262,7 @@ class _PricingOverviewGridState extends State<PricingOverviewGrid> {
   Widget _legend(Widget mark, String text) => Row(mainAxisSize: MainAxisSize.min, children: [
         mark,
         const SizedBox(width: 4),
-        Text(text, style: TextStyle(fontSize: 11.5, color: Colors.grey.shade700)),
+        Text(text, style: TextStyle(fontSize: 11.5, color: AppColors.of(context).muted)),
       ]);
 }
 
@@ -277,7 +275,7 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     const style = TextStyle(fontSize: 12, fontWeight: FontWeight.w800);
     return Container(
-      color: Colors.grey.shade100,
+      color: AppColors.of(context).softSurface,
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
@@ -297,12 +295,12 @@ class _Header extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.circle, size: 8, color: g.active ? _green : Colors.grey.shade400),
+                        Icon(Icons.circle, size: 8, color: g.active ? AppColors.of(context).success : AppColors.of(context).border),
                         const SizedBox(width: 4),
                         Flexible(
                           child: Text(g.name,
                               overflow: TextOverflow.ellipsis,
-                              style: style.copyWith(color: g.active ? null : Colors.grey.shade600)),
+                              style: style.copyWith(color: g.active ? null : AppColors.of(context).muted)),
                         ),
                       ],
                     ),
@@ -311,7 +309,7 @@ class _Header extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w700,
-                          color: g.pricedCount > 0 ? _green : Colors.grey.shade600,
+                          color: g.pricedCount > 0 ? AppColors.of(context).success : AppColors.of(context).muted,
                         )),
                   ],
                 ),
@@ -396,27 +394,27 @@ class _OverviewRowTileState extends State<_OverviewRowTile> {
   Widget _cell(PricingOverviewCell? c) {
     if (c == null) return const SizedBox.shrink();
     return switch (c.state) {
-      'full' => const Tooltip(
+      'full' => Tooltip(
           message: 'Priced by this group',
-          child: Icon(Icons.check_circle, size: 18, color: _green),
+          child: Icon(Icons.check_circle, size: 18, color: AppColors.of(context).success),
         ),
       'partial' => Tooltip(
           message: '${c.count} of ${c.total} brand(s) priced by this group',
           child: Text('${c.count}/${c.total}',
-              style: const TextStyle(fontSize: 12.5, color: _blue, fontWeight: FontWeight.w800)),
+              style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w800)),
         ),
       _ => Tooltip(
           message: '${c.count} brand(s) in this group, not priced by it for this dealer',
-          child: Icon(Icons.radio_button_unchecked, size: 16, color: Colors.grey.shade500),
+          child: Icon(Icons.radio_button_unchecked, size: 16, color: AppColors.of(context).muted),
         ),
     };
   }
 
   Widget _pct(PricingOverviewRow r) {
-    final grey = Colors.grey.shade600;
+    final grey = AppColors.of(context).muted;
     if (r.kind != PricingItemKind.brand) {
       if (r.unpricedCount == 0) return Text('—', style: TextStyle(color: grey));
-      return Text('${r.unpricedCount} not in a group', style: const TextStyle(fontSize: 11.5, color: _amber));
+      return Text('${r.unpricedCount} not in a group', style: TextStyle(fontSize: 11.5, color: AppColors.of(context).pending));
     }
     if (!r.hasRow) return Text('no access', style: TextStyle(fontSize: 12, color: grey));
     return Column(
@@ -432,7 +430,7 @@ class _OverviewRowTileState extends State<_OverviewRowTile> {
         Text(
           r.deactivated ? 'deactivated' : (r.managedBy != null ? 'by ${r.managedBy}' : 'by hand'),
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 11, color: r.managedBy != null ? _green : _amber),
+          style: TextStyle(fontSize: 11, color: r.managedBy != null ? AppColors.of(context).success : AppColors.of(context).pending),
         ),
       ],
     );
@@ -441,7 +439,7 @@ class _OverviewRowTileState extends State<_OverviewRowTile> {
   @override
   Widget build(BuildContext context) {
     final r = widget.row;
-    final grey = Colors.grey.shade600;
+    final grey = AppColors.of(context).muted;
     final hasChildren = _childKindOf(r.kind) != null;
     final indent = 10.0 + widget.depth * 16;
 
@@ -474,7 +472,7 @@ class _OverviewRowTileState extends State<_OverviewRowTile> {
       onTap: hasChildren ? _toggle : null,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 7),
-        decoration: BoxDecoration(border: Border(top: BorderSide(color: Colors.grey.shade200))),
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: AppColors.of(context).border))),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
@@ -501,7 +499,7 @@ class _OverviewRowTileState extends State<_OverviewRowTile> {
           Padding(
             padding: EdgeInsets.only(left: indent + 22, top: 4, bottom: 4),
             child: Row(children: [
-              Text(_error!, style: const TextStyle(color: Color(0xFFB91C1C), fontSize: 12.5)),
+              Text(_error!, style: TextStyle(color: AppColors.of(context).failed, fontSize: 12.5)),
               TextButton(onPressed: _loadMore, child: const Text('Retry')),
             ]),
           ),
