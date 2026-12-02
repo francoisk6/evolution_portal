@@ -151,11 +151,17 @@ class EvolutionApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(appRouterProvider);
+    // select() keeps the app from rebuilding on unrelated session changes;
+    // only a Design or Theme switch in Profile rebuilds the themes.
+    final (design, themeMode) = ref.watch(
+        sessionProvider.select((s) => (s.appDesign, s.themeMode)));
 
     return MaterialApp.router(
       title: AppEnv.portalName,
       debugShowCheckedModeBanner: false,
-      theme: buildV2LightTheme(),
+      theme: buildAppTheme(design, Brightness.light),
+      darkTheme: buildAppTheme(design, Brightness.dark),
+      themeMode: themeMode,
       scrollBehavior: const EvolutionScrollBehavior(showScrollbars: true),
       routerConfig: router,
       builder: (context, child) {

@@ -4,9 +4,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../app/app_theme.dart';
+import '../services/api_service.dart';
 import '../services/auth_service.dart';
 
+// Device copy of the chosen look, so the right theme shows on the very first
+// frame (and on the login screen) before /me answers. The account value
+// (Profile.app_design / app_theme) wins whenever the server sends it.
+const _kAppDesign = 'app_design';
+const _kAppTheme = 'app_theme';
+
 class SessionState extends ChangeNotifier {
+  AppDesign _appDesign = AppDesign.v2;
+  ThemeMode _themeMode = ThemeMode.system;
   bool _ready = false;
   bool _loggedIn = false;
   String? _avatarUrl;
@@ -55,6 +65,8 @@ class SessionState extends ChangeNotifier {
   /// Per-user opt-in (Profile.batch_refill_enabled), set by a superuser.
   bool get batchRefillEnabled => _batchRefillEnabled;
   String get username => _username;
+  AppDesign get appDesign => _appDesign;
+  ThemeMode get themeMode => _themeMode;
 
   SessionState() {
     _bootstrap();
@@ -90,6 +102,51 @@ class SessionState extends ChangeNotifier {
         profileMap['batch_refill_enabled'] ?? data['batch_refill_enabled']);
     final u = (data['username'] ?? profileMap['username'] ?? '').toString().trim();
     if (u.isNotEmpty) _username = u;
+
+    // Only when the server sent them: an older backend omits both fields and
+    // must not reset the device's choice.
+    final design = (profileMap['app_design'] ?? data['app_design'])?.toString() ?? '';
+    final theme = (profileMap['app_theme'] ?? data['app_theme'])?.toString() ?? '';
+    if (design.isNotEmpty || theme.isNotEmpty) {
+      if (design.isNotEmpty) _appDesign = appDesignFromString(design);
+      if (theme.isNotEmpty) _themeMode = themeModeFromString(theme);
+      _persistAppearance();
+    }
+  }
+
+  Future<void> _persistAppearance() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_kAppDesign, appDesignToString(_appDesign));
+      await prefs.setString(_kAppTheme, themeModeToString(_themeMode));
+    } catch (_) {
+      // Best-effort cache only.
+    }
+  }
+
+  /// Profile "Design" / "Theme" pickers: applies at once, then saves to the
+  /// account. On failure the previous look is restored and the error rethrown.
+  Future<void> setAppearance({AppDesign? design, ThemeMode? themeMode}) async {
+    final oldDesign = _appDesign;
+    final oldMode = _themeMode;
+    if (design != null) _appDesign = design;
+    if (themeMode != null) _themeMode = themeMode;
+    notifyListeners();
+    await _persistAppearance();
+    if (!_loggedIn) return;
+    try {
+      final updated = await ApiService.instance.updateProfileMultipartBytes(
+        appDesign: design == null ? null : appDesignToString(design),
+        appTheme: themeMode == null ? null : themeModeToString(themeMode),
+      );
+      await afterLogin(updated);
+    } catch (_) {
+      _appDesign = oldDesign;
+      _themeMode = oldMode;
+      notifyListeners();
+      await _persistAppearance();
+      rethrow;
+    }
   }
 
   Future<void> _bootstrap() async {
@@ -98,6 +155,8 @@ class SessionState extends ChangeNotifier {
       final token = prefs.getString('auth_token');
       _loggedIn = token != null && token.isNotEmpty;
       _avatarUrl = prefs.getString('user_avatar_url');
+      _appDesign = appDesignFromString(prefs.getString(_kAppDesign));
+      _themeMode = themeModeFromString(prefs.getString(_kAppTheme));
 
       // Best-effort: load persisted user_json and extract profile flags.
       try {

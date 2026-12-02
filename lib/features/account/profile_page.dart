@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../app/app_cache_manager.dart';
 import '../../app/app_env.dart';
+import '../../app/app_theme.dart';
 import '../../services/api_service.dart';
 import '../../services/auth_service.dart';
 import '../../state/currency_provider.dart';
@@ -663,6 +664,18 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     }
   }
 
+  /// Design / Theme apply instantly and save on their own, not via Save.
+  Future<void> _changeAppearance({AppDesign? design, ThemeMode? themeMode}) async {
+    try {
+      await ref
+          .read(sessionProvider)
+          .setAppearance(design: design, themeMode: themeMode);
+    } catch (e) {
+      if (!mounted) return;
+      showCaughtError(context, e);
+    }
+  }
+
   // ───────────────────────────── UI ─────────────────────────────
 
   @override
@@ -675,6 +688,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 
     final me = _me;
     final currencies = ref.watch(currencyProvider).all;
+    final (appDesign, themeMode) = ref.watch(
+        sessionProvider.select((s) => (s.appDesign, s.themeMode)));
     final avatarPath = (me == null) ? '' : _avatar(me);
     final avatarAbs = _absMediaUrl(avatarPath);
 
@@ -755,6 +770,14 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                       catalogSort: _catalogSort,
                       onCatalogSortChanged: (v) =>
                           setState(() => _catalogSort = v ?? 'default'),
+                      appDesign: appDesign,
+                      onAppDesignChanged: (v) {
+                        if (v != null) _changeAppearance(design: v);
+                      },
+                      themeMode: themeMode,
+                      onThemeModeChanged: (v) {
+                        if (v != null) _changeAppearance(themeMode: v);
+                      },
                     );
 
                     if (!wide) {
@@ -989,6 +1012,10 @@ class _ProfileRightColumn extends StatelessWidget {
   final ValueChanged<int?> onUiVersionChanged;
   final String catalogSort;
   final ValueChanged<String?> onCatalogSortChanged;
+  final AppDesign appDesign;
+  final ValueChanged<AppDesign?> onAppDesignChanged;
+  final ThemeMode themeMode;
+  final ValueChanged<ThemeMode?> onThemeModeChanged;
 
   const _ProfileRightColumn({
     required this.onChangePassword,
@@ -998,6 +1025,10 @@ class _ProfileRightColumn extends StatelessWidget {
     required this.onUiVersionChanged,
     required this.catalogSort,
     required this.onCatalogSortChanged,
+    required this.appDesign,
+    required this.onAppDesignChanged,
+    required this.themeMode,
+    required this.onThemeModeChanged,
   });
 
   @override
@@ -1048,6 +1079,40 @@ class _ProfileRightColumn extends StatelessWidget {
           ],
           onChanged: onCatalogSortChanged,
           decoration: const InputDecoration(labelText: 'Catalog sorting', isDense: true),
+        ),
+        const SizedBox(height: 10),
+
+        // Keyed on the value so a reverted (failed) save redraws the picker.
+        DropdownButtonFormField<AppDesign>(
+          key: ValueKey(appDesign),
+          initialValue: appDesign,
+          items: const [
+            DropdownMenuItem(value: AppDesign.v1, child: Text('V1 Classic')),
+            DropdownMenuItem(value: AppDesign.v2, child: Text('V2 Clean')),
+          ],
+          onChanged: onAppDesignChanged,
+          decoration: const InputDecoration(
+            labelText: 'Design',
+            helperText: 'Applies immediately',
+            isDense: true,
+          ),
+        ),
+        const SizedBox(height: 10),
+
+        DropdownButtonFormField<ThemeMode>(
+          key: ValueKey(themeMode),
+          initialValue: themeMode,
+          items: const [
+            DropdownMenuItem(value: ThemeMode.system, child: Text('System')),
+            DropdownMenuItem(value: ThemeMode.light, child: Text('Light')),
+            DropdownMenuItem(value: ThemeMode.dark, child: Text('Dark')),
+          ],
+          onChanged: onThemeModeChanged,
+          decoration: const InputDecoration(
+            labelText: 'Theme',
+            helperText: 'Applies immediately',
+            isDense: true,
+          ),
         ),
       ],
     );

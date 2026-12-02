@@ -620,6 +620,8 @@ class ApiService {
     bool? usePinOnOrder,
     bool? hideDealerPrice,
     String? catalogSort,
+    String? appDesign,
+    String? appTheme,
     String? bio,
     String? phoneNumber,
     String? defaultCurrency,
@@ -648,6 +650,8 @@ class ApiService {
       req.fields['hide_dealer_price'] = hideDealerPrice ? 'true' : 'false';
     }
     if (catalogSort != null) req.fields['catalog_sort'] = catalogSort;
+    if (appDesign != null) req.fields['app_design'] = appDesign;
+    if (appTheme != null) req.fields['app_theme'] = appTheme;
     if (bio != null) req.fields['bio'] = bio;
     if (phoneNumber != null) req.fields['phone_number'] = phoneNumber;
     if (defaultCurrency != null)
