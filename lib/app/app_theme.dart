@@ -159,6 +159,10 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color failed;
   final Color failedBg;
 
+  /// Active design, so widgets can switch layout without Riverpod.
+  final AppDesign design;
+  bool get isV2 => design == AppDesign.v2;
+
   const AppColors({
     required this.softSurface,
     required this.border,
@@ -169,6 +173,7 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.pendingBg,
     required this.failed,
     required this.failedBg,
+    required this.design,
   });
 
   static AppColors of(BuildContext context) =>
@@ -185,6 +190,7 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? pendingBg,
     Color? failed,
     Color? failedBg,
+    AppDesign? design,
   }) {
     return AppColors(
       softSurface: softSurface ?? this.softSurface,
@@ -196,6 +202,7 @@ class AppColors extends ThemeExtension<AppColors> {
       pendingBg: pendingBg ?? this.pendingBg,
       failed: failed ?? this.failed,
       failedBg: failedBg ?? this.failedBg,
+      design: design ?? this.design,
     );
   }
 
@@ -213,6 +220,7 @@ class AppColors extends ThemeExtension<AppColors> {
       pendingBg: l(pendingBg, other.pendingBg),
       failed: l(failed, other.failed),
       failedBg: l(failedBg, other.failedBg),
+      design: t < 0.5 ? design : other.design,
     );
   }
 }
@@ -245,10 +253,12 @@ final _v1LightColors = AppColors(
   pendingBg: _lightStatus.pendingBg,
   failed: _lightStatus.failed,
   failedBg: _lightStatus.failedBg,
+  design: AppDesign.v1,
 );
 
 /// One design × brightness worth of base colours.
 class _Tokens {
+  final AppDesign design;
   final Brightness brightness;
   final Color bg;
   final Color surface;
@@ -263,6 +273,7 @@ class _Tokens {
   final String? fontFamily;
 
   const _Tokens({
+    required this.design,
     required this.brightness,
     required this.bg,
     required this.surface,
@@ -289,11 +300,13 @@ class _Tokens {
       pendingBg: s.pendingBg,
       failed: s.failed,
       failedBg: s.failedBg,
+      design: design,
     );
   }
 }
 
 const _v1Dark = _Tokens(
+  design: AppDesign.v1,
   brightness: Brightness.dark,
   bg: Color(0xFF16181C),
   surface: Color(0xFF1E2126),
@@ -308,6 +321,7 @@ const _v1Dark = _Tokens(
 );
 
 const _v2Light = _Tokens(
+  design: AppDesign.v2,
   brightness: Brightness.light,
   bg: Color(0xFFF6F8FB),
   surface: Colors.white,
@@ -323,6 +337,7 @@ const _v2Light = _Tokens(
 );
 
 const _v2Dark = _Tokens(
+  design: AppDesign.v2,
   brightness: Brightness.dark,
   bg: Color(0xFF13171E),
   surface: Color(0xFF1B212B),
