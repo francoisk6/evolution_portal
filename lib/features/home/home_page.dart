@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../widgets/grid_scroll_container.dart';
 import '../../state/groups_provider.dart';
@@ -18,6 +19,11 @@ import '../../app/app_cache_manager.dart';
 import '../../app/app_scroll_behavior.dart';
 import '../../widgets/history_text_field.dart';
 import '../../app/app_theme.dart';
+import '../../state/session_provider.dart';
+
+// Device-local list of recently opened brand groups (V2 "Recent" row).
+const _kRecentDetails = 'home.recent_details';
+const _kRecentMax = 10;
 
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
@@ -44,6 +50,40 @@ class _HomePageState extends ConsumerState<HomePage> {
   // instead of the one-line horizontal scroller.
   final Set<int> _expandedSections = <int>{};
   static const double _gridCellMinWidth = 100; // card (84) + padding (16)
+
+  // V2: selected category chip (null = All) and recently opened group ids.
+  int? _v2Category;
+  List<int> _recentIds = const [];
+
+  Future<void> _loadRecent() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final ids = (prefs.getStringList(_kRecentDetails) ?? const [])
+          .map(int.tryParse)
+          .whereType<int>()
+          .toList();
+      if (mounted) setState(() => _recentIds = ids);
+    } catch (_) {
+      // Best-effort convenience only.
+    }
+  }
+
+  Future<void> _rememberRecent(int detailId) async {
+    final ids = [detailId, ..._recentIds.where((i) => i != detailId)]
+        .take(_kRecentMax)
+        .toList();
+    _recentIds = ids;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(
+          _kRecentDetails, ids.map((i) => '$i').toList());
+    } catch (_) {}
+  }
+
+  void _openDetail(HomeDetail d) {
+    _rememberRecent(d.id);
+    context.go('${R.onlineBrands}/${d.id}');
+  }
 
   void _toggleSection(int sectionId) {
     setState(() {
@@ -91,6 +131,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       if (!mounted) return;
       setState(() {}); // live filter as user types
     });
+    _loadRecent();
 
     // Load sections on first frame (no extra fetch if already loaded)
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -129,6 +170,8 @@ class _HomePageState extends ConsumerState<HomePage> {
 
     final async = ref.watch(groupsProvider);
     final productsAsync = ref.watch(productsWithoutGroupsProvider);
+    final v2 = ref.watch(sessionProvider.select((s) => s.appDesign)) ==
+        AppDesign.v2;
 
     return ScrollConfiguration(
         // Keep horizontal section rows clean while forcing a visible vertical
@@ -140,8 +183,11 @@ class _HomePageState extends ConsumerState<HomePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (v2)
+                _V2Greeting(
+                    name: ref.watch(sessionProvider.select((s) => s.username))),
               // ===== Search row (visual only for now) =====
-              Padding(
+              if (v2) _v2Search() else Padding(
                 padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
                 child: Row(
                   children: [
@@ -225,6 +271,11 @@ class _HomePageState extends ConsumerState<HomePage> {
                   // Smooth first render/scroll on mobile by pre-caching section icons.
                   _precacheSectionIcons(context, filteredSections);
 
+                  if (v2) {
+                    return _buildV2Sections(
+                        sections, filteredSections, q, productsAsync);
+                  }
+
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -241,11 +292,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                           Widget cardFor(HomeDetail d) => _GroupCard(
                                 title: d.name,
                                 imageUrl: _mediaUrl(d.avatar),
-                                onTap: () {
-                                  context.go(
-                                    '${R.onlineBrands}/${d.id}',
-                                  );
-                                },
+                                onTap: () => _openDetail(d),
                               );
 
                           return LayoutBuilder(
@@ -373,6 +420,169 @@ class _HomePageState extends ConsumerState<HomePage> {
             ],
           ),
         ));
+  }
+
+  // ───────────────────────────── V2 Clean ─────────────────────────────
+
+  Widget _v2Search() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+      child: HistoryTextField(
+        historyKey: 'home.product_search',
+        controller: _qCtl,
+        style: const TextStyle(fontSize: 14),
+        decoration: InputDecoration(
+          hintText: 'Search brands and products…',
+          isDense: true,
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          prefixIcon: const Icon(Icons.search),
+          suffixIcon: _qCtl.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Clear',
+                  icon: const Icon(Icons.close),
+                  onPressed: () {
+                    _qCtl.clear();
+                    FocusScope.of(context).unfocus();
+                  },
+                ),
+        ),
+        onChanged: (_) => setState(() {}),
+      ),
+    );
+  }
+
+  Widget _buildV2Sections(
+    List<HomeSection> all,
+    List<HomeSection> filtered,
+    String q,
+    AsyncValue<List<ProductWithoutGroup>> productsAsync,
+  ) {
+    // A chip whose section vanished after a refresh falls back to All.
+    if (_v2Category != null && !all.any((s) => s.id == _v2Category)) {
+      _v2Category = null;
+    }
+    final shown = _v2Category == null
+        ? filtered
+        : filtered.where((s) => s.id == _v2Category).toList();
+
+    // Recent: ids resolved against the live catalogue, in recency order.
+    final byId = {
+      for (final s in all)
+        for (final d in s.details) d.id: d,
+    };
+    final recent = _recentIds.map((i) => byId[i]).whereType<HomeDetail>().toList();
+    final showRecent = q.isEmpty && _v2Category == null && recent.isNotEmpty;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Category chips
+        SizedBox(
+          height: 40,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            children: [
+              _V2Chip(
+                label: 'All',
+                selected: _v2Category == null,
+                onTap: () => setState(() => _v2Category = null),
+              ),
+              for (final s in all)
+                _V2Chip(
+                  label: s.name,
+                  selected: _v2Category == s.id,
+                  onTap: () => setState(() =>
+                      _v2Category = _v2Category == s.id ? null : s.id),
+                ),
+            ],
+          ),
+        ),
+        if (showRecent) ...[
+          const _V2SectionHeader(title: 'Recent'),
+          SizedBox(
+            height: 112,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              children: [
+                for (final d in recent)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 10),
+                    child: _V2Tile(
+                      title: d.name,
+                      imageUrl: _mediaUrl(d.avatar),
+                      onTap: () => _openDetail(d),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+        if (shown.isEmpty)
+          const Padding(
+            padding: EdgeInsets.only(top: 24),
+            child: Center(child: Text('No matches.')),
+          ),
+        for (final sec in shown) ...[
+          _V2SectionHeader(
+            title: sec.name,
+            // A single chosen category always shows as a full grid.
+            action: _v2Category != null
+                ? null
+                : (_expandedSections.contains(sec.id) ? 'Show less' : 'See all'),
+            onAction: () => _toggleSection(sec.id),
+          ),
+          if (_v2Category != null || _expandedSections.contains(sec.id))
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  for (final d in sec.details)
+                    _V2Tile(
+                      key: ValueKey(d.id),
+                      title: d.name,
+                      imageUrl: _mediaUrl(d.avatar),
+                      onTap: () => _openDetail(d),
+                    ),
+                ],
+              ),
+            )
+          else
+            SizedBox(
+              height: 112,
+              child: ListView(
+                controller: _ctrlFor(sec.id),
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                children: [
+                  for (final d in sec.details)
+                    Padding(
+                      key: ValueKey(d.id),
+                      padding: const EdgeInsets.only(right: 10),
+                      child: _V2Tile(
+                        title: d.name,
+                        imageUrl: _mediaUrl(d.avatar),
+                        onTap: () => _openDetail(d),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
+        if (q.length >= 3)
+          _ProductsWithoutGroupsSection(
+            query: q,
+            productsAsync: productsAsync,
+          ),
+        const SizedBox(height: 16),
+      ],
+    );
   }
 
   List<HomeSection> _filterSections(List<HomeSection> sections, String query) {
@@ -675,3 +885,172 @@ class _Skeleton extends StatelessWidget {
 }
 
 // Home intentionally opts out of scrollbars via [EvolutionScrollBehavior].
+
+// ───────────────────────────── V2 widgets ─────────────────────────────
+
+class _V2Greeting extends StatelessWidget {
+  final String name;
+  const _V2Greeting({required this.name});
+
+  @override
+  Widget build(BuildContext context) {
+    final h = DateTime.now().hour;
+    final part = h < 12 ? 'Good morning' : (h < 18 ? 'Good afternoon' : 'Good evening');
+    final who = name.trim().isEmpty ? '' : ', ${name.trim()}';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
+      child: Text(
+        '$part$who',
+        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+      ),
+    );
+  }
+}
+
+class _V2SectionHeader extends StatelessWidget {
+  final String title;
+  final String? action;
+  final VoidCallback? onAction;
+  const _V2SectionHeader({required this.title, this.action, this.onAction});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 16, 6, 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+          ),
+          if (action != null)
+            TextButton(
+              onPressed: onAction,
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                textStyle: const TextStyle(
+                    fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+              child: Text(action!),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _V2Chip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  const _V2Chip(
+      {required this.label, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: ChoiceChip(
+        label: Text(label),
+        selected: selected,
+        showCheckmark: false,
+        onSelected: (_) => onTap(),
+        labelStyle: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: selected ? cs.primary : cs.onSurface,
+        ),
+        side: BorderSide(
+          color: selected
+              ? cs.primary.withValues(alpha: .30)
+              : Colors.transparent,
+        ),
+      ),
+    );
+  }
+}
+
+/// V2 brand tile: soft card, logo on a tinted square, one-line name.
+class _V2Tile extends StatelessWidget {
+  final String title;
+  final String imageUrl;
+  final VoidCallback onTap;
+  const _V2Tile({
+    super.key,
+    required this.title,
+    required this.imageUrl,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final ac = AppColors.of(context);
+    return Tooltip(
+      message: title,
+      waitDuration: const Duration(milliseconds: 250),
+      child: Material(
+        color: cs.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: ac.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          canRequestFocus: false,
+          child: SizedBox(
+            width: 92,
+            height: 102,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
+              child: Column(
+                children: [
+                  Container(
+                    width: 50,
+                    height: 50,
+                    decoration: BoxDecoration(
+                      color: ac.softSurface,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: CachedNetworkImage(
+                      imageUrl: imageUrl,
+                      cacheManager: AppCacheManager.images,
+                      fit: BoxFit.contain,
+                      fadeInDuration: Duration.zero,
+                      fadeOutDuration: Duration.zero,
+                      placeholder: (context, _) => const SizedBox.shrink(),
+                      errorWidget: (context, _, __) => Icon(
+                        Icons.image_not_supported_outlined,
+                        color: ac.muted,
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
