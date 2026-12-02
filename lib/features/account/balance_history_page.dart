@@ -15,6 +15,7 @@ import 'package:evolution_portal/state/page_refresh_provider.dart';
 import 'package:evolution_portal/utils/money_format.dart';
 import 'package:evolution_portal/utils/note_pretty.dart';
 import 'package:evolution_portal/utils/notify.dart';
+import '../../app/app_theme.dart';
 import 'package:evolution_portal/widgets/page_action_bar.dart'
     show PageActions, PageAction, pageActions;
 
@@ -143,7 +144,7 @@ class _SearchableDropdownField<T> extends StatelessWidget {
                             ),
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: Colors.grey.shade300),
+                              border: Border.all(color: AppColors.of(context).border),
                             ),
                             child: Row(
                               children: [
@@ -170,7 +171,7 @@ class _SearchableDropdownField<T> extends StatelessWidget {
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: Colors.grey.shade300),
+                            border: Border.all(color: AppColors.of(context).border),
                           ),
                           child: filtered.isEmpty
                               ? const Center(
@@ -183,7 +184,7 @@ class _SearchableDropdownField<T> extends StatelessWidget {
                                   itemCount: filtered.length,
                                   separatorBuilder: (_, __) => Divider(
                                     height: 1,
-                                    color: Colors.grey.shade200,
+                                    color: AppColors.of(context).border,
                                   ),
                                   itemBuilder: (context, index) {
                                     final option = filtered[index];
@@ -436,7 +437,7 @@ class _MultiSelectDropdownField<T> extends StatelessWidget {
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: Colors.grey.shade300),
+                              border: Border.all(color: AppColors.of(context).border),
                             ),
                             child: filtered.isEmpty
                                 ? const Center(
@@ -449,7 +450,7 @@ class _MultiSelectDropdownField<T> extends StatelessWidget {
                                     itemCount: filtered.length,
                                     separatorBuilder: (_, __) => Divider(
                                       height: 1,
-                                      color: Colors.grey.shade200,
+                                      color: AppColors.of(context).border,
                                     ),
                                     itemBuilder: (context, index) {
                                       final option = filtered[index];
@@ -584,8 +585,8 @@ class _BalanceTotalsHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const green = Color(0xFF28A745);
-    const darkGreen = Color(0xFF1E7E34);
+    final green = AppColors.of(context).success;
+    final darkGreen = AppColors.of(context).success;
 
     return Container(
       width: double.infinity,
@@ -624,7 +625,7 @@ class _BalanceTotalsHeader extends StatelessWidget {
                 expanded ? CrossFadeState.showFirst : CrossFadeState.showSecond,
             firstChild: Padding(
               padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
-              child: _buildTable(darkGreen),
+              child: _buildTable(context, darkGreen),
             ),
             secondChild: const SizedBox.shrink(),
           ),
@@ -633,7 +634,7 @@ class _BalanceTotalsHeader extends StatelessWidget {
     );
   }
 
-  Widget _buildTable(Color headerColor) {
+  Widget _buildTable(BuildContext context, Color headerColor) {
     bool nonZero(double? v) => v != null && v.abs() > 0.00001;
 
     final hasTotal = totals.any((e) => nonZero(e.total));
@@ -650,14 +651,14 @@ class _BalanceTotalsHeader extends StatelessWidget {
       if (hasPaid)
         _BalanceTotalMetric(
           label: 'Paid',
-          color: const Color(0xFF1E7E34),
+          color: AppColors.of(context).success,
           value: (e) => e.paid != null
               ? MoneyFormat.format(e.paid!, currencyCode: e.currency)
               : '—',
         ),
       _BalanceTotalMetric(
         label: 'Balance Due',
-        color: const Color(0xFFE67E22),
+        color: AppColors.of(context).pending,
         value: (e) => e.balanceDue != null
             ? MoneyFormat.format(e.balanceDue!, currencyCode: e.currency)
             : '—',
@@ -742,8 +743,9 @@ class BalanceHistoryPage extends ConsumerStatefulWidget {
 }
 
 class _BalanceHistoryPageState extends ConsumerState<BalanceHistoryPage> {
-  static const _fg = Color(0xFF444444);
-  static const _fgSoft = Color(0xFF666666);
+  // Text colours follow the theme (were fixed greys).
+  Color get _fg => Theme.of(context).colorScheme.onSurface;
+  Color get _fgSoft => AppColors.of(context).muted;
 
   final _df = DateFormat('yyyy-MM-dd');
   final _vCardsCtl = ScrollController();
@@ -935,7 +937,7 @@ class _BalanceHistoryPageState extends ConsumerState<BalanceHistoryPage> {
                     FloatingActionButton.small(
                       heroTag: 'balance_filter_clear',
                       tooltip: 'Clear',
-                      backgroundColor: Colors.white,
+                      backgroundColor: Theme.of(context).colorScheme.surface,
                       foregroundColor: Theme.of(ctx).colorScheme.primary,
                       onPressed: clearFilters,
                       child: const Icon(Icons.backspace_outlined),
@@ -1262,10 +1264,10 @@ class _BalanceHistoryPageState extends ConsumerState<BalanceHistoryPage> {
                         width: double.infinity,
                         padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
                         decoration: BoxDecoration(
-                          color: Colors.blue.withValues(alpha: .05),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: .05),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: Colors.blue.withValues(alpha: .16),
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: .16),
                           ),
                         ),
                         child: Column(
@@ -1323,7 +1325,7 @@ class _BalanceHistoryPageState extends ConsumerState<BalanceHistoryPage> {
                       Text(
                         dialogError!,
                         style:
-                            const TextStyle(color: Colors.red, fontSize: 12.5),
+                            TextStyle(color: AppColors.of(context).failed, fontSize: 12.5),
                       ),
                     ],
                   ],
@@ -1364,9 +1366,9 @@ class _BalanceHistoryPageState extends ConsumerState<BalanceHistoryPage> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: Colors.blue.withValues(alpha: .16)),
+        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: .16)),
       ),
       child: Text(
         text,
@@ -1434,11 +1436,11 @@ class _BalanceHistoryPageState extends ConsumerState<BalanceHistoryPage> {
                       child: buildPrettyNoteWidget(
                         entry.note,
                         baseStyle: const TextStyle(fontSize: 12, height: 1.25),
-                        keyStyle: const TextStyle(
+                        keyStyle: TextStyle(
                           fontSize: 12,
                           height: 1.25,
                           fontWeight: FontWeight.w900,
-                          color: Colors.red,
+                          color: AppColors.of(context).failed,
                         ),
                       ),
                     ),
@@ -1641,9 +1643,9 @@ class _BalanceFiltersSummary extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: Colors.grey.withValues(alpha: .06),
+          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: .06),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.grey.withValues(alpha: .20)),
+          border: Border.all(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: .20)),
         ),
         child: Text(
           'Showing all balance history entries',
@@ -1659,9 +1661,9 @@ class _BalanceFiltersSummary extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(
-        color: Colors.blue.withValues(alpha: .06),
+        color: Theme.of(context).colorScheme.primary.withValues(alpha: .06),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.blue.withValues(alpha: .18)),
+        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: .18)),
       ),
       child: Wrap(
         spacing: 8,
@@ -1679,9 +1681,9 @@ class _BalanceFiltersSummary extends StatelessWidget {
             (chip) => Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: Theme.of(context).colorScheme.surface,
                 borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: Colors.blue.withValues(alpha: .18)),
+                border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: .18)),
               ),
               child: Text(
                 chip,
@@ -1783,7 +1785,7 @@ class _BalanceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final statusColor = _balanceStatusColor(entry.status);
+    final statusColor = _balanceStatusColor(context, entry.status);
     final hasNote = _hasBalanceNote(entry.note);
     final w = MediaQuery.of(context).size.width;
     final wide = w >= 720;
@@ -1805,10 +1807,10 @@ class _BalanceCard extends StatelessWidget {
 
     return Card(
       elevation: 0,
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.grey.shade300),
+        side: BorderSide(color: AppColors.of(context).border),
       ),
       child: IntrinsicHeight(
         child: Row(
@@ -1878,8 +1880,8 @@ class _BalanceCard extends StatelessWidget {
                                 entry.balance,
                                 entry.currencyCode,
                               ),
-                              textColor: const Color(0xFF1E7E34),
-                              borderColor: const Color(0xFF1E7E34),
+                              textColor: AppColors.of(context).success,
+                              borderColor: AppColors.of(context).success,
                             ),
                           if (entry.balanceDue != null)
                             _BalanceMetaChip(
@@ -1888,8 +1890,8 @@ class _BalanceCard extends StatelessWidget {
                                 entry.balanceDue,
                                 entry.currencyCode,
                               ),
-                              textColor: const Color(0xFFE67E22),
-                              borderColor: const Color(0xFFE67E22),
+                              textColor: AppColors.of(context).pending,
+                              borderColor: AppColors.of(context).pending,
                             ),
                         ],
                       ),
@@ -1916,38 +1918,38 @@ class _BalanceAmountPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.green.withValues(alpha: .08),
+        color: AppColors.of(context).success.withValues(alpha: .08),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.green.withValues(alpha: .25)),
+        border: Border.all(color: AppColors.of(context).success.withValues(alpha: .25)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text(
+          Text(
             'Amount',
             style: TextStyle(
               fontSize: 10.5,
               fontWeight: FontWeight.w800,
-              color: Color(0xFFD32F2F),
+              color: AppColors.of(context).failed,
             ),
           ),
           const SizedBox(height: 3),
           Text(
             MoneyFormat.format(entry.amount, currencyCode: entry.currencyCode),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w900,
-              color: Color(0xFF1E7E34),
+              color: AppColors.of(context).success,
             ),
           ),
           if (cur.isNotEmpty)
             Text(
               cur,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 10.5,
                 fontWeight: FontWeight.w800,
-                color: Color(0xFF1E7E34),
+                color: AppColors.of(context).success,
               ),
             ),
         ],
@@ -1979,9 +1981,9 @@ class _BalanceNotePreview extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
         decoration: BoxDecoration(
-          color: Colors.blueGrey.withValues(alpha: .05),
+          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: .05),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.blueGrey.withValues(alpha: .16)),
+          border: Border.all(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: .16)),
         ),
         child: Text(
           preview,
@@ -2178,9 +2180,9 @@ class _BalanceGrid extends StatelessWidget {
             align: TextAlign.right,
             cell: (e) =>
                 MoneyFormat.format(e.amount, currencyCode: e.currencyCode),
-            cellStyle: (_) => const TextStyle(
+            cellStyle: (_) => TextStyle(
               fontWeight: FontWeight.w900,
-              color: Color(0xFF1E7E34),
+              color: AppColors.of(context).success,
             ),
           ),
           _BalanceGridCol(
@@ -2191,7 +2193,7 @@ class _BalanceGrid extends StatelessWidget {
             cell: (e) => _moneyOrDash(e.balance, e.currencyCode),
             cellStyle: (e) => TextStyle(
               fontWeight: FontWeight.w800,
-              color: e.balance == null ? fgSoft : const Color(0xFF1E7E34),
+              color: e.balance == null ? fgSoft : AppColors.of(context).success,
             ),
           ),
           _BalanceGridCol(
@@ -2202,7 +2204,7 @@ class _BalanceGrid extends StatelessWidget {
             cell: (e) => _moneyOrDash(e.balanceDue, e.currencyCode),
             cellStyle: (e) => TextStyle(
               fontWeight: FontWeight.w800,
-              color: e.balanceDue == null ? fgSoft : const Color(0xFFE67E22),
+              color: e.balanceDue == null ? fgSoft : AppColors.of(context).pending,
             ),
           ),
           _BalanceGridCol(
@@ -2227,7 +2229,7 @@ class _BalanceGrid extends StatelessWidget {
             cell: (e) => _balanceStatusLabel(e.status),
             cellStyle: (e) => TextStyle(
               fontWeight: FontWeight.w800,
-              color: _balanceStatusColor(e.status),
+              color: _balanceStatusColor(context, e.status),
             ),
           ),
         ];
@@ -2257,9 +2259,9 @@ class _BalanceGrid extends StatelessWidget {
             effectiveCols.fold<double>(0, (sum, col) => sum + col.width) + 2;
 
         Widget headerRow() {
-          const headerRed = Color(0xFFD32F2F);
-          const headerBg = Color(0xFFFFF2F2);
-          final border = Colors.red.withValues(alpha: .25);
+          final headerRed = AppColors.of(context).failed;
+          final headerBg = AppColors.of(context).failedBg;
+          final border = AppColors.of(context).failed.withValues(alpha: .25);
 
           return Container(
             width: tableW,
@@ -2285,7 +2287,7 @@ class _BalanceGrid extends StatelessWidget {
                             c.label,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: headerRed,
                               fontWeight: FontWeight.w900,
                               fontSize: 8.6,
@@ -2306,7 +2308,7 @@ class _BalanceGrid extends StatelessWidget {
                     child: Text(
                       c.label,
                       textAlign: c.align,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: headerRed,
                         fontWeight: FontWeight.w900,
                         fontSize: 10.2,
@@ -2321,10 +2323,10 @@ class _BalanceGrid extends StatelessWidget {
         }
 
         Widget row(BalanceEntry e, int index) {
-          final border = Colors.red.withValues(alpha: .16);
-          final statusColor = _balanceStatusColor(e.status);
+          final border = AppColors.of(context).failed.withValues(alpha: .16);
+          final statusColor = _balanceStatusColor(context, e.status);
           final zebra =
-              index.isEven ? Colors.white : Colors.grey.withValues(alpha: .028);
+              index.isEven ? Theme.of(context).colorScheme.surface : Theme.of(context).colorScheme.onSurface.withValues(alpha: .028);
 
           return Container(
             width: tableW,
@@ -2438,9 +2440,9 @@ class _BalanceGrid extends StatelessWidget {
               height: constraints.maxHeight,
               child: Container(
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: Theme.of(context).colorScheme.surface,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.red.withValues(alpha: .20)),
+                  border: Border.all(color: AppColors.of(context).failed.withValues(alpha: .20)),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: Column(
@@ -2519,8 +2521,9 @@ String _balanceStatusLabel(bool? status) {
   return '—';
 }
 
-Color _balanceStatusColor(bool? status) {
-  if (status == true) return const Color(0xFF1E7E34);
-  if (status == false) return const Color(0xFFE67E22);
-  return const Color(0xFF7F8C8D);
+Color _balanceStatusColor(BuildContext context, bool? status) {
+  final ac = AppColors.of(context);
+  if (status == true) return ac.success;
+  if (status == false) return ac.pending;
+  return ac.muted;
 }
