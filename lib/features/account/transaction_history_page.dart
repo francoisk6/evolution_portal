@@ -21,6 +21,7 @@ import '../../utils/file_download.dart';
 import '../../widgets/page_action_bar.dart'
     show PageActions, PageAction, pageActions;
 import '../../utils/notify.dart';
+import '../../app/app_theme.dart';
 
 class TransactionHistoryPage extends ConsumerStatefulWidget {
   const TransactionHistoryPage({super.key});
@@ -158,7 +159,7 @@ class _SearchableDropdownField<T> extends StatelessWidget {
                               ),
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: Colors.grey.shade300),
+                                border: Border.all(color: AppColors.of(context).border),
                               ),
                               child: Row(
                                 children: [
@@ -186,7 +187,7 @@ class _SearchableDropdownField<T> extends StatelessWidget {
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: Colors.grey.shade300),
+                              border: Border.all(color: AppColors.of(context).border),
                             ),
                             child: filtered.isEmpty
                                 ? const Center(
@@ -199,7 +200,7 @@ class _SearchableDropdownField<T> extends StatelessWidget {
                                     itemCount: filtered.length,
                                     separatorBuilder: (_, __) => Divider(
                                       height: 1,
-                                      color: Colors.grey.shade200,
+                                      color: AppColors.of(context).border,
                                     ),
                                     itemBuilder: (context, index) {
                                       final option = filtered[index];
@@ -331,8 +332,9 @@ class _SearchableDropdownField<T> extends StatelessWidget {
 
 class _TransactionHistoryPageState
     extends ConsumerState<TransactionHistoryPage> {
-  static const _fg = Color(0xFF444444);
-  static const _fgSoft = Color(0xFF666666);
+  // Text colours follow the theme (were fixed greys).
+  Color get _fg => Theme.of(context).colorScheme.onSurface;
+  Color get _fgSoft => AppColors.of(context).muted;
 
   bool _summaryExpanded = true;
   bool _isExporting = false;
@@ -751,7 +753,7 @@ class _TransactionHistoryPageState
                     FloatingActionButton.small(
                       heroTag: 'tx_filter_clear',
                       tooltip: 'Clear',
-                      backgroundColor: Colors.white,
+                      backgroundColor: Theme.of(context).colorScheme.surface,
                       foregroundColor: Theme.of(ctx).colorScheme.primary,
                       onPressed: clearFilters,
                       child: const Icon(Icons.backspace_outlined),
@@ -1429,7 +1431,7 @@ class _TransactionHistoryPageState
           );
           final noteText = prettyNote(noteForDisplay);
 
-          TextStyle labelStyle() => const TextStyle(
+          TextStyle labelStyle() => TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
                 color: _fgSoft,
@@ -1445,7 +1447,7 @@ class _TransactionHistoryPageState
                   Expanded(
                     child: Text(
                       v,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: _fg,
@@ -1533,11 +1535,11 @@ class _TransactionHistoryPageState
                   child: buildPrettyNoteWidget(
                     noteForDisplay,
                     baseStyle: const TextStyle(fontSize: 12, height: 1.25),
-                    keyStyle: const TextStyle(
+                    keyStyle: TextStyle(
                       fontSize: 12,
                       height: 1.25,
                       fontWeight: FontWeight.w900,
-                      color: Colors.red,
+                      color: AppColors.of(context).failed,
                     ),
                   ),
                 ),
@@ -1827,8 +1829,8 @@ class _CollapsibleSummaryHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Same palette as the global "Next" chip navigation.
-    const green = Color(0xFF28A745);
-    const darkGreen = Color(0xFF1E7E34);
+    final green = AppColors.of(context).success;
+    final darkGreen = AppColors.of(context).success;
 
     final bg = green.withValues(alpha: .10); // light green
     final bd = green.withValues(alpha: .35);
@@ -2197,7 +2199,7 @@ class _TxGrid extends StatelessWidget {
     }
   }
 
-  Widget _buildSummaryHeaderCell(_TxGridCol col) {
+  Widget _buildSummaryHeaderCell(BuildContext context, _TxGridCol col) {
     final lines = _summaryLinesForColumn(col.key);
 
     if (col.key == 'status') {
@@ -2226,7 +2228,7 @@ class _TxGrid extends StatelessWidget {
           softWrap: true,
           style: TextStyle(
             color:
-                isCurrency ? const Color(0xFF1E7E34) : const Color(0xFF28A745),
+                isCurrency ? AppColors.of(context).success : AppColors.of(context).success,
             fontWeight: FontWeight.w800,
             fontSize: isCurrency ? 9.4 : 9.0,
             height: 1.25,
@@ -2422,9 +2424,9 @@ class _TxGrid extends StatelessWidget {
     return SelectionArea(
       child: LayoutBuilder(
       builder: (context, constraints) {
-        const headerRed = Color(0xFFD32F2F);
-        const headerBg = Color(0xFFFFF2F2);
-        final border = Colors.red.withValues(alpha: .25);
+        final headerRed = AppColors.of(context).failed;
+        final headerBg = AppColors.of(context).failedBg;
+        final border = AppColors.of(context).failed.withValues(alpha: .25);
 
         const minBrandW = 124.0;
 
@@ -2453,8 +2455,8 @@ class _TxGrid extends StatelessWidget {
 
         Widget headerRowFixed() {
           final hasSummary = summary != null && summary!.totals.isNotEmpty;
-          const summaryGreen = Color(0xFF28A745);
-          const summaryBg = Color(0xFFF5FBF5);
+          final summaryGreen = AppColors.of(context).success;
+          final summaryBg = AppColors.of(context).successBg;
 
           Widget labelsRow() {
             return Row(
@@ -2472,7 +2474,7 @@ class _TxGrid extends StatelessWidget {
                             c.label,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: headerRed,
                               fontWeight: FontWeight.w900,
                               fontSize: 8.6,
@@ -2493,7 +2495,7 @@ class _TxGrid extends StatelessWidget {
                     child: Text(
                       c.label,
                       textAlign: c.align,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: headerRed,
                         fontWeight: FontWeight.w900,
                         fontSize: 10.0,
@@ -2533,7 +2535,7 @@ class _TxGrid extends StatelessWidget {
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: cols.map(_buildSummaryHeaderCell).toList(),
+                      children: cols.map((c) => _buildSummaryHeaderCell(context, c)).toList(),
                     ),
                   ),
               ],
@@ -2544,10 +2546,10 @@ class _TxGrid extends StatelessWidget {
         Widget buildRow(BuildContext context, TransactionListItem e, int idx) {
           // Both rows of a reconciled pair are tinted light red.
           final zebra = e.reconciliation != null
-              ? Colors.red.shade50
+              ? AppColors.of(context).failedBg
               : idx.isOdd
-                  ? const Color(0xFFF2F2F2)
-                  : Colors.white;
+                  ? AppColors.of(context).softSurface
+                  : Theme.of(context).colorScheme.surface;
 
           // Render Status as an overlay so its background fills the full row height
           // without using CrossAxisAlignment.stretch (which breaks in ListView due to
@@ -2566,7 +2568,7 @@ class _TxGrid extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: isLink ? Colors.blue : fgSoft,
+                color: isLink ? Theme.of(context).colorScheme.primary : fgSoft,
                 fontWeight: col.key == 'id' ? FontWeight.w900 : FontWeight.w600,
                 fontSize: 10.0,
                 height: 1.25,
@@ -2612,15 +2614,15 @@ class _TxGrid extends StatelessWidget {
                 s == 'done' ||
                 s == 'accept' ||
                 s == 'accepted') {
-              statusColor = Colors.green;
+              statusColor = AppColors.of(context).success;
             } else if (s == 'reconciled') {
-              statusColor = Colors.blue;
+              statusColor = Theme.of(context).colorScheme.primary;
             } else if (s.contains('fail') || s.contains('error')) {
-              statusColor = Colors.red;
+              statusColor = AppColors.of(context).failed;
             } else if (s.contains('not') && s.contains('paid')) {
-              statusColor = Colors.orange;
+              statusColor = AppColors.of(context).pending;
             } else {
-              statusColor = Colors.orange;
+              statusColor = AppColors.of(context).pending;
             }
 
             return Container(
@@ -2658,9 +2660,9 @@ class _TxGrid extends StatelessWidget {
               decoration: BoxDecoration(
                 color: zebra,
                 border: Border(
-                  bottom: BorderSide(color: Colors.grey.shade300),
-                  left: BorderSide(color: Colors.grey.shade200),
-                  right: BorderSide(color: Colors.grey.shade200),
+                  bottom: BorderSide(color: AppColors.of(context).border),
+                  left: BorderSide(color: AppColors.of(context).border),
+                  right: BorderSide(color: AppColors.of(context).border),
                 ),
               ),
               child: ClipRect(
@@ -2906,12 +2908,12 @@ class _TransactionCard extends StatelessWidget {
   Color _statusColor(BuildContext context) {
     final s = item.status.trim().toLowerCase();
     if (s == 'active' || s == 'done' || s == 'accept' || s == 'accepted') {
-      return Colors.green;
+      return AppColors.of(context).success;
     }
-    if (s == 'reconciled') return Colors.blue;
-    if (s.contains('fail') || s.contains('error')) return Colors.red;
-    if (s.contains('not') && s.contains('paid')) return Colors.orange;
-    return Colors.orange; // default non-done
+    if (s == 'reconciled') return Theme.of(context).colorScheme.primary;
+    if (s.contains('fail') || s.contains('error')) return AppColors.of(context).failed;
+    if (s.contains('not') && s.contains('paid')) return AppColors.of(context).pending;
+    return AppColors.of(context).pending; // default non-done
   }
 
   @override
@@ -2974,7 +2976,7 @@ class _TransactionCard extends StatelessWidget {
           Text(
             item.reconciliation!.label,
             style: TextStyle(
-              color: Colors.blue.shade700,
+              color: Theme.of(context).colorScheme.primary,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -3001,10 +3003,10 @@ class _TransactionCard extends StatelessWidget {
       child: Card(
         elevation: 0,
         // Both rows of a reconciled pair are tinted light red.
-        color: item.reconciliation != null ? Colors.red.shade50 : Colors.white,
+        color: item.reconciliation != null ? AppColors.of(context).failedBg : Theme.of(context).colorScheme.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: Colors.grey.shade300),
+          side: BorderSide(color: AppColors.of(context).border),
         ),
         child: IntrinsicHeight(
           child: Row(
@@ -3255,7 +3257,7 @@ class _TxPricesCardState extends State<_TxPricesCard> {
                 style: TextStyle(
                   fontSize: emphasize ? 11.2 : 10.4,
                   fontWeight: FontWeight.w800,
-                  color: Colors.red.shade700,
+                  color: AppColors.of(context).failed,
                 ),
               ),
             ),
@@ -3265,7 +3267,7 @@ class _TxPricesCardState extends State<_TxPricesCard> {
               style: TextStyle(
                 fontSize: emphasize ? 14.4 : 11.2,
                 fontWeight: emphasize ? FontWeight.w900 : FontWeight.w800,
-                color: Colors.green.shade800,
+                color: AppColors.of(context).success,
               ),
             ),
           ],
@@ -3281,7 +3283,7 @@ class _TxPricesCardState extends State<_TxPricesCard> {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.grey.shade300),
+        side: BorderSide(color: AppColors.of(context).border),
       ),
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -3296,7 +3298,7 @@ class _TxPricesCardState extends State<_TxPricesCard> {
                     style: TextStyle(
                       fontSize: 11.2,
                       fontWeight: FontWeight.w900,
-                      color: Colors.grey.shade800,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                 ),
@@ -3307,7 +3309,7 @@ class _TxPricesCardState extends State<_TxPricesCard> {
                     icon: Icon(
                       _showMore ? Icons.visibility : Icons.visibility_off,
                       size: 14.4,
-                      color: Colors.grey.shade700,
+                      color: AppColors.of(context).muted,
                     ),
                     onPressed: () => setState(() => _showMore = !_showMore),
                   ),
