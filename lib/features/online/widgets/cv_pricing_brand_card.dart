@@ -9,6 +9,7 @@ import '../../../services/api_service.dart';
 import '../../../state/online_flow_state_provider.dart';
 import '../../../widgets/error_message.dart';
 import '../../../utils/notify.dart';
+import '../../../app/app_theme.dart';
 
 /// Special CableVision (CV) pricing card.
 ///
@@ -172,7 +173,7 @@ class _CvPricingBrandCardState extends State<CvPricingBrandCard> {
       o.expiryDate,
       style: TextStyle(
         fontSize: fontSize,
-        color: o.active ? Colors.green.shade700 : Colors.red.shade700,
+        color: o.active ? AppColors.of(context).success : AppColors.of(context).failed,
       ),
     );
   }
@@ -872,22 +873,22 @@ class _CvPricingBrandCardState extends State<CvPricingBrandCard> {
     // to match the other inputs on this card.
     final dropdownTextStyle = TextStyle(
       fontSize: fsBase,
-      color: Colors.grey.shade900,
+      color: Theme.of(context).colorScheme.onSurface,
     );
     final dropdownHintStyle = TextStyle(
       fontSize: fsLabel,
-      color: Colors.grey.shade700,
+      color: AppColors.of(context).muted,
     );
 
-    final reqEmptyFill = Colors.red.shade50;
-    final reqOkFill = Colors.green.shade50;
+    final reqEmptyFill = AppColors.of(context).failedBg;
+    final reqOkFill = AppColors.of(context).successBg;
     Color reqFill(bool ok) => ok ? reqOkFill : reqEmptyFill;
 
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.grey.shade300),
+        side: BorderSide(color: AppColors.of(context).border),
       ),
       child: Padding(
         padding: const EdgeInsets.all(10),
@@ -1049,7 +1050,7 @@ class _CvPricingBrandCardState extends State<CvPricingBrandCard> {
 
               final style = TextStyle(
                 fontStyle: FontStyle.italic,
-                color: mandatory ? Colors.red.shade700 : Colors.green.shade700,
+                color: mandatory ? AppColors.of(context).failed : AppColors.of(context).success,
                 fontSize: fsBase,
               );
 
@@ -1174,7 +1175,7 @@ class _CvPricingBrandCardState extends State<CvPricingBrandCard> {
                                         o.name,
                                         style: TextStyle(
                                           fontSize: fsLabel,
-                                          color: Colors.grey.shade700,
+                                          color: AppColors.of(context).muted,
                                         ),
                                       ),
                                     ),
