@@ -17,6 +17,7 @@ import 'package:evolution_portal/utils/note_pretty.dart';
 import 'package:evolution_portal/utils/notify.dart';
 import '../../app/app_theme.dart';
 import '../../widgets/status_pill.dart';
+import '../../widgets/v2_chips.dart';
 import 'package:evolution_portal/widgets/page_action_bar.dart'
     show PageActions, PageAction, pageActions;
 
@@ -757,9 +758,37 @@ class _BalanceHistoryPageState extends ConsumerState<BalanceHistoryPage> {
   double? _maxDueBalanceUsd;
   bool _totalsExpanded = true;
 
+  // V2: cards at every width unless the user switches to the grid (kept on
+  // this device).
+  static const _kV2GridPref = 'bal.v2_grid';
+  bool _v2Grid = false;
+
+  Future<void> _loadV2GridPref() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final v = prefs.getBool(_kV2GridPref) ?? false;
+      if (mounted && v != _v2Grid) setState(() => _v2Grid = v);
+    } catch (_) {}
+  }
+
+  Future<void> _toggleV2Grid() async {
+    setState(() => _v2Grid = !_v2Grid);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_kV2GridPref, _v2Grid);
+    } catch (_) {}
+  }
+
+  void _applyBalanceFilters(BalanceFilters f) {
+    final n = ref.read(balanceHistoryProvider.notifier);
+    n.setFilters(f);
+    n.fetch(reset: true);
+  }
+
   @override
   void initState() {
     super.initState();
+    _loadV2GridPref();
     _vCardsCtl.addListener(() => _onScroll(_vCardsCtl));
     _vGridCtl.addListener(() => _onScroll(_vGridCtl));
     Future.microtask(() async {
@@ -1480,10 +1509,19 @@ class _BalanceHistoryPageState extends ConsumerState<BalanceHistoryPage> {
     final w = mq.size.width;
     final isCompact = w < 980;
     final isPortrait = mq.orientation == Orientation.portrait;
-    final useGrid = !isCompact || !isPortrait;
+    final v2 = AppColors.of(context).isV2;
+    final useGrid = v2 ? _v2Grid : (!isCompact || !isPortrait);
+    final f = state.filters;
+    final quick = V2DateRange.match(f.from, f.to);
 
     return PageActions(
       actions: [
+        if (v2)
+          PageAction(
+            label: _v2Grid ? 'Card view' : 'Grid view',
+            icon: _v2Grid ? Icons.view_agenda_outlined : Icons.grid_on,
+            onTap: _toggleV2Grid,
+          ),
         PageAction(
             label: 'Add Balance',
             icon: Icons.add,
@@ -1496,10 +1534,37 @@ class _BalanceHistoryPageState extends ConsumerState<BalanceHistoryPage> {
       ],
       child: Padding(
         padding: const EdgeInsets.all(12),
-        child: Column(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            // V2 card view: one readable centred column on wide screens.
+            constraints: BoxConstraints(
+                maxWidth: v2 && !useGrid ? 980 : double.infinity),
+            child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (isCompact && isPortrait) ...[
+            if (v2) ...[
+              V2ChipRow(options: [
+                V2ChipOption('All',
+                    selected: f.status == null,
+                    onTap: () => _applyBalanceFilters(f.copyWith(status: null))),
+                V2ChipOption('Paid',
+                    selected: f.status == true,
+                    onTap: () => _applyBalanceFilters(f.copyWith(status: true))),
+                V2ChipOption('Due',
+                    selected: f.status == false,
+                    onTap: () => _applyBalanceFilters(f.copyWith(status: false))),
+                for (final r in V2DateRange.all)
+                  V2ChipOption(r.label,
+                      selected: quick == r,
+                      onTap: () => _applyBalanceFilters(
+                          f.copyWith(from: r.from, to: r.to))),
+                V2ChipOption('More filters…',
+                    selected: false, onTap: _openFilters),
+              ]),
+              const SizedBox(height: 10),
+            ],
+            if (!v2 && isCompact && isPortrait) ...[
               _BalanceFiltersSummary(
                 filters: state.filters,
                 filterData: state.filterData,
@@ -1554,7 +1619,8 @@ class _BalanceHistoryPageState extends ConsumerState<BalanceHistoryPage> {
                       ),
               ),
             ),
-            if (isCompact && isPortrait && state.items.isNotEmpty) ...[
+            if ((v2 ? !useGrid : (isCompact && isPortrait)) &&
+                state.items.isNotEmpty) ...[
               const SizedBox(height: 12),
               Align(
                 alignment: Alignment.centerRight,
@@ -1568,6 +1634,8 @@ class _BalanceHistoryPageState extends ConsumerState<BalanceHistoryPage> {
               ),
             ],
           ],
+        ),
+          ),
         ),
       ),
     );

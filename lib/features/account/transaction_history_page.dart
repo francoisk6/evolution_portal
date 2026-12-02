@@ -24,6 +24,8 @@ import '../../widgets/page_action_bar.dart'
 import '../../utils/notify.dart';
 import '../../app/app_theme.dart';
 import '../../widgets/status_pill.dart';
+import '../../widgets/v2_chips.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class TransactionHistoryPage extends ConsumerStatefulWidget {
   const TransactionHistoryPage({super.key});
@@ -341,6 +343,34 @@ class _TransactionHistoryPageState
   bool _summaryExpanded = true;
   bool _isExporting = false;
 
+  // V2: cards at every width unless the user switches to the grid (kept on
+  // this device).
+  static const _kV2GridPref = 'tx.v2_grid';
+  bool _v2Grid = false;
+
+  Future<void> _loadV2GridPref() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final v = prefs.getBool(_kV2GridPref) ?? false;
+      if (mounted && v != _v2Grid) setState(() => _v2Grid = v);
+    } catch (_) {}
+  }
+
+  Future<void> _toggleV2Grid() async {
+    setState(() => _v2Grid = !_v2Grid);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_kV2GridPref, _v2Grid);
+    } catch (_) {}
+  }
+
+  void _applyQuickRange(V2DateRange r) {
+    final n = ref.read(transactionHistoryProvider.notifier);
+    final f = ref.read(transactionHistoryProvider).filters;
+    n.setFilters(f.copyWith(from: r.from, to: r.to));
+    n.refresh();
+  }
+
   // Separate controllers for cards vs grid to avoid "attached to multiple scroll views"
   // when resizing the web window.
   final _vCardsCtl = ScrollController();
@@ -360,6 +390,7 @@ class _TransactionHistoryPageState
 
     Future.microtask(
         () => ref.read(transactionHistoryProvider.notifier).refresh());
+    _loadV2GridPref();
   }
 
   // Rows still in progress (wait / pending / initiated) are handed to the
@@ -1724,9 +1755,19 @@ class _TransactionHistoryPageState
     final w = mq.size.width;
     final isCompact = w < 980;
     final isPortrait = mq.orientation == Orientation.portrait;
-    final useGrid = !isCompact || !isPortrait;
+    final v2 = AppColors.of(context).isV2;
+    final useGrid = v2 ? _v2Grid : (!isCompact || !isPortrait);
+    // V1 shows the summary header only in phone portrait; V2 card view always.
+    final showSummaryHeader = v2 ? !useGrid : (isCompact && isPortrait);
+    final quick = V2DateRange.match(st.filters.from, st.filters.to);
     return PageActions(
       actions: [
+        if (v2)
+          PageAction(
+            label: _v2Grid ? 'Card view' : 'Grid view',
+            icon: _v2Grid ? Icons.view_agenda_outlined : Icons.grid_on,
+            onTap: _toggleV2Grid,
+          ),
         PageAction(
           label: _isExporting ? 'Exporting...' : 'Export Excel',
           icon: Icons.file_download_outlined,
@@ -1737,10 +1778,29 @@ class _TransactionHistoryPageState
       ],
       child: Padding(
         padding: const EdgeInsets.all(12),
-        child: Column(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            // V2 card view: one readable centred column on wide screens.
+            constraints: BoxConstraints(
+                maxWidth: v2 && !useGrid ? 980 : double.infinity),
+            child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (isCompact && isPortrait && st.summary != null) ...[
+            if (v2) ...[
+              V2ChipRow(options: [
+                for (final r in V2DateRange.all)
+                  V2ChipOption(r.label,
+                      selected: quick == r, onTap: () => _applyQuickRange(r)),
+                V2ChipOption('More filters…',
+                    selected: quick == null &&
+                        (st.filters.from != null ||
+                            (st.filters.status?.isNotEmpty ?? false)),
+                    onTap: _openFilters),
+              ]),
+              const SizedBox(height: 10),
+            ],
+            if (showSummaryHeader && st.summary != null) ...[
               _CollapsibleSummaryHeader(
                 summary: st.summary!,
                 fg: _fg,
@@ -1790,7 +1850,7 @@ class _TransactionHistoryPageState
                       ),
               ),
             ),
-            if (isCompact && isPortrait && st.meta != null) ...[
+            if (showSummaryHeader && st.meta != null) ...[
               const SizedBox(height: 12),
               Align(
                 alignment: Alignment.centerRight,
@@ -1804,6 +1864,8 @@ class _TransactionHistoryPageState
               ),
             ],
           ],
+        ),
+          ),
         ),
       ),
     );
