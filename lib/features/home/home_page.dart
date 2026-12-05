@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -153,6 +155,21 @@ class _HomePageState extends ConsumerState<HomePage> {
       ref.read(productsWithoutGroupsProvider.notifier).refresh(force: false);
       _refreshToday();
     });
+    _liveTimer = Timer.periodic(_liveEvery, (_) => _liveTick());
+  }
+
+  /// V2 Home keeps its live parts fresh while on screen: every 30 s the
+  /// Live activity list and the today card (incl. "N processing") reload,
+  /// so new orders and status changes made elsewhere show up without a
+  /// manual Refresh. Paused when another page is on top. Status checks of
+  /// processing orders still run faster through the pending-orders tracker.
+  static const _liveEvery = Duration(seconds: 30);
+  Timer? _liveTimer;
+
+  void _liveTick() {
+    if (!mounted) return;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    _refreshToday();
   }
 
   /// V2 only: today's sales card (one light request; V1 never asks).
@@ -164,6 +181,7 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   @override
   void dispose() {
+    _liveTimer?.cancel();
     _qCtl.dispose();
     _pageScrollController.dispose();
     for (final c in _hCtrls.values) {
