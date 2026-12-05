@@ -953,12 +953,52 @@ class _Skeleton extends StatelessWidget {
 
 // ───────────────────────────── V2 widgets ─────────────────────────────
 
-class _V2Greeting extends StatelessWidget {
+class _V2Greeting extends StatefulWidget {
   final String name;
   const _V2Greeting({required this.name});
 
   @override
+  State<_V2Greeting> createState() => _V2GreetingState();
+}
+
+/// Morning before 12:00, afternoon until 18:00, evening after (device time).
+/// A timer fires at the next switch (12:00, 18:00, midnight) so the greeting
+/// changes even while Home stays open; nothing runs in between.
+class _V2GreetingState extends State<_V2Greeting> {
+  Timer? _switch;
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleNext();
+  }
+
+  void _scheduleNext() {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final next = [
+      today.add(const Duration(hours: 12)),
+      today.add(const Duration(hours: 18)),
+      today.add(const Duration(days: 1)),
+    ].firstWhere((t) => t.isAfter(now));
+    _switch?.cancel();
+    // +1 s so the hour has really turned when it fires.
+    _switch = Timer(next.difference(now) + const Duration(seconds: 1), () {
+      if (!mounted) return;
+      setState(() {});
+      _scheduleNext();
+    });
+  }
+
+  @override
+  void dispose() {
+    _switch?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final name = widget.name;
     final h = DateTime.now().hour;
     final part = h < 12 ? 'Good morning' : (h < 18 ? 'Good afternoon' : 'Good evening');
     final n = name.trim();
