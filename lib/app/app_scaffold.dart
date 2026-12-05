@@ -755,7 +755,10 @@ class _AppScaffoldState extends ConsumerState<AppScaffold> {
               content: Text(text),
               backgroundColor:
                   allOk ? Colors.green.shade700 : Colors.red.shade700,
-              duration: allOk ? kSuccessSnackDuration : kErrorSnackDuration,
+              // Hides after 10 s even though it has a View action (a
+              // snackbar with an action otherwise stays until dismissed).
+              duration: const Duration(seconds: 10),
+              persist: false,
               action: SnackBarAction(
                 label: 'View',
                 textColor: Colors.white,
