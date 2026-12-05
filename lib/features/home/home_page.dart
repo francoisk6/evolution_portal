@@ -1114,7 +1114,9 @@ class _V2BalanceCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final bal = ref.watch(currentBalanceProvider).value;
+    // valueOrNull: a failed balance load (offline, server error) must not
+    // throw out of build and blank Home; the card then shows "—".
+    final bal = ref.watch(currentBalanceProvider).valueOrNull;
     final active = ref.read(currentBalanceProvider.notifier).activeCurrency;
     final t = ref.watch(todaySummaryProvider);
     final hideProfit =

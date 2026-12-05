@@ -398,9 +398,14 @@ class _ErrorChip extends StatelessWidget {
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(Icons.error_outline, size: 16, color: err),
         const SizedBox(width: 6),
-        Text(
-          message,
-          style: TextStyle(fontSize: 12, color: err),
+        // Flexible: a long message wraps instead of overflowing on phones.
+        Flexible(
+          child: Text(
+            message,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 12, color: err),
+          ),
         ),
         const SizedBox(width: 10),
         TextButton.icon(

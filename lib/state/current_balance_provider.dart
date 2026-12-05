@@ -21,7 +21,7 @@ class CurrentBalanceNotifier extends AsyncNotifier<CurrentBalance?> {
   // session is using *right now* even if default hasn't changed yet.
   String? _activeCurrency;
   String? get activeCurrency =>
-      _activeCurrency ?? state.value?.defaultCurrency?.toUpperCase();
+      _activeCurrency ?? state.valueOrNull?.defaultCurrency?.toUpperCase();
 
   @override
   Future<CurrentBalance?> build() async => _fetch(force: true);
