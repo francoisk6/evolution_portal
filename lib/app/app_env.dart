@@ -156,6 +156,7 @@ class AppEnv {
   /// multi-workspace build keeps the product brand while Main is selected and
   /// shows the workspace name otherwise, so a switch is visible in the header.
   static String get brandName {
+    if (_selectedWorkspace.slug.toLowerCase() == 'main') return _brandName;
     if (isBuildLocked) {
       return _buildWorkspaceName.isNotEmpty
           ? _buildWorkspaceName

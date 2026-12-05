@@ -24,8 +24,10 @@ class BrandLogo extends StatelessWidget {
     // In a standalone build the baked workspace IS the tenant, so guard on
     // the lock too: without this a locked DMP build would resolve 'main' and
     // render Evolution's logo inside a tenant app.
-    final isMain =
-        !AppEnv.isBuildLocked && slug == AppEnv.mainSlug.toLowerCase();
+    // A tenant build never has slug "main", so a build locked to main
+    // (e.g. a dev run with WORKSPACE_SLUG=main) is still Evolution.
+    final isMain = slug == 'main' ||
+        (!AppEnv.isBuildLocked && slug == AppEnv.mainSlug.toLowerCase());
 
     // Main keeps the existing asset untouched, so the current brand is
     // pixel-identical to before.
