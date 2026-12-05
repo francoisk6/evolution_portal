@@ -58,12 +58,19 @@ class TopBar extends ConsumerWidget {
           tooltip: 'Menu',
         ),
       ),
-      title: InkWell(
-        onTap: () => context.go(R.home),
-        child: Row(
-          children: [
-            const BrandLogo(),
-          ],
+      // Brand sits right next to the menu button, left-aligned on every
+      // platform, and shrinks to fit instead of overflowing on narrow phones.
+      centerTitle: false,
+      titleSpacing: 0,
+      title: Align(
+        alignment: Alignment.centerLeft,
+        child: InkWell(
+          onTap: () => context.go(R.home),
+          child: const FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: BrandLogo(),
+          ),
         ),
       ),
       actions: [
