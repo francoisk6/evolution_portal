@@ -29,15 +29,23 @@ class PendingOrder {
   final String label;
   final DateTime trackedAt;
 
+  /// Listed by the server as processing today (Home "N processing"): kept
+  /// past the usual tracking age while the server still lists it.
+  final bool pinned;
+
   const PendingOrder({
     required this.id,
     required this.status,
     required this.label,
     required this.trackedAt,
+    this.pinned = false,
   });
 
-  PendingOrder withStatus(String s) =>
-      PendingOrder(id: id, status: s, label: label, trackedAt: trackedAt);
+  PendingOrder withStatus(String s) => PendingOrder(
+      id: id, status: s, label: label, trackedAt: trackedAt, pinned: pinned);
+
+  PendingOrder withPinned(bool p) => PendingOrder(
+      id: id, status: status, label: label, trackedAt: trackedAt, pinned: p);
 }
 
 class SettledOrder {
@@ -122,6 +130,49 @@ class PendingOrdersNotifier extends StateNotifier<PendingOrdersState> {
     _schedule();
   }
 
+  /// Orders the server reports as processing today (from the today summary).
+  /// Each is followed live and pinned, so the Activity badge matches the
+  /// Home card's "N processing" - including old ones such as by-email orders
+  /// waiting for an admin. Orders the server no longer lists are unpinned
+  /// (not dropped): the status checks still report them finishing.
+  void syncServerProcessing(
+      List<({int id, String status, String label})> orders) {
+    if (!mounted) return;
+    final listed = {for (final o in orders) o.id};
+    final next = Map<int, PendingOrder>.of(state.orders);
+    var changed = false;
+    for (final o in orders) {
+      if (o.id <= 0 || !isInProgressStatus(o.status)) continue;
+      final cur = next[o.id];
+      if (cur == null) {
+        next[o.id] = PendingOrder(
+          id: o.id,
+          status: o.status,
+          label: o.label,
+          trackedAt: DateTime.now(),
+          pinned: true,
+        );
+        changed = true;
+      } else if (!cur.pinned) {
+        next[o.id] = cur.withPinned(true);
+        changed = true;
+      }
+    }
+    for (final e in next.entries.toList()) {
+      if (e.value.pinned && !listed.contains(e.key)) {
+        next[e.key] = e.value.withPinned(false);
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    state = PendingOrdersState(
+      orders: next,
+      lastSettled: state.lastSettled,
+      settledSeq: state.settledSeq,
+    );
+    _schedule();
+  }
+
   void clear() {
     _timer?.cancel();
     _timer = null;
@@ -162,7 +213,9 @@ class PendingOrdersNotifier extends StateNotifier<PendingOrdersState> {
           next.remove(id);
         } else if (isInProgressStatus(s)) {
           next[id] = o.withStatus(s);
-          if (now.difference(o.trackedAt) > _maxTracked) next.remove(id);
+          if (!o.pinned && now.difference(o.trackedAt) > _maxTracked) {
+            next.remove(id);
+          }
         } else {
           next.remove(id);
           settled.add(SettledOrder(

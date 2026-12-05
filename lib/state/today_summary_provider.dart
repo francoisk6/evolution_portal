@@ -125,7 +125,18 @@ class TodaySummaryNotifier extends StateNotifier<TodaySummary?> {
       final data = m['data'] is Map<String, dynamic>
           ? m['data'] as Map<String, dynamic>
           : m;
-      if (mounted) state = TodaySummary.fromJson(data);
+      if (!mounted) return;
+      final t = TodaySummary.fromJson(data);
+      state = t;
+      // Follow every order the server says is processing, so the Activity
+      // badge always matches "N processing". Skipped on an older backend
+      // that doesn't send the list (nothing to sync).
+      if (data['processing_orders'] is List) {
+        _ref.read(pendingOrdersProvider.notifier).syncServerProcessing([
+          for (final o in t.processingOrders)
+            (id: o.id, status: o.status, label: o.label),
+        ]);
+      }
     } catch (_) {
       // Keep whatever was shown; first-load failure leaves the card hidden.
     } finally {
