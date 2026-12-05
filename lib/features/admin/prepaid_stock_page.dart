@@ -1269,7 +1269,8 @@ class _PrepaidStockPageState extends ConsumerState<PrepaidStockPage> {
             controller: _hGridCtl,
             scrollDirection: Axis.horizontal,
             child: SizedBox(
-              width: tableW,
+              // + lane for the vertical scrollbar inside, so rows keep their width.
+              width: tableW + scrollbarGutter(context),
               height: maxHeight,
               child: Column(
                 children: [

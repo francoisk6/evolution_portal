@@ -2573,7 +2573,8 @@ class _UserBrandProfitPageState extends ConsumerState<UserBrandProfitPage> {
         controller: _hListCtl,
         scrollDirection: Axis.horizontal,
         child: SizedBox(
-          width: tableW,
+          // + lane for the vertical scrollbar inside, so rows keep their width.
+          width: tableW + scrollbarGutter(context),
           height: tableH,
           child: Container(
             decoration: BoxDecoration(

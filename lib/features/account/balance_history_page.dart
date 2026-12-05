@@ -2322,9 +2322,15 @@ class _BalanceGrid extends StatelessWidget {
 
         // Minus the scrollbar lane, so a filled table never scrolls sideways.
         final availW = constraints.maxWidth - scrollbarGutter(context);
-        final extraWidth = availW > baseTableW ? availW - baseTableW : 0.0;
+        // Spare width goes to the last column; when the table is only a
+        // little too wide (within the lane), that column gives it back
+        // instead of the whole grid scrolling sideways.
+        final delta = availW - baseTableW;
+        final extraWidth = delta > 0 || cols.last.width + delta >= 60
+            ? delta
+            : 0.0;
 
-        final effectiveCols = extraWidth > 0
+        final effectiveCols = extraWidth != 0
             ? [
                 ...cols.take(cols.length - 1),
                 _BalanceGridCol(
@@ -2520,7 +2526,8 @@ class _BalanceGrid extends StatelessWidget {
             controller: hCtl,
             scrollDirection: Axis.horizontal,
             child: SizedBox(
-              width: tableW,
+              // + lane for the vertical scrollbar inside, so rows keep their width.
+              width: tableW + scrollbarGutter(context),
               height: constraints.maxHeight,
               child: Container(
                 decoration: BoxDecoration(

@@ -619,7 +619,8 @@ class _BatchGridPageState extends ConsumerState<BatchGridPage> {
             controller: _hScroll,
             scrollDirection: Axis.horizontal,
             child: SizedBox(
-              width: gridW,
+              // + lane for the vertical scrollbar inside, so rows keep their width.
+              width: gridW + scrollbarGutter(context),
               height: constraints.maxHeight,
               child: Column(
                 children: [
