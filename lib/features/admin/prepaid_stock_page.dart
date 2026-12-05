@@ -587,11 +587,11 @@ class _PrepaidStockPageState extends ConsumerState<PrepaidStockPage> {
 
   Widget _buildHeader(BuildContext context) {
     final theme = Theme.of(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
+    // Narrow screens: title above the buttons (side by side, the buttons
+    // squeezed the title).
+    return LayoutBuilder(builder: (context, c) {
+      final narrow = c.maxWidth < 640;
+      final titleBlock = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
@@ -612,10 +612,8 @@ class _PrepaidStockPageState extends ConsumerState<PrepaidStockPage> {
                 ),
               ),
             ],
-          ),
-        ),
-        const SizedBox(width: 12),
-        Builder(builder: (context) {
+          );
+      final buttons = Builder(builder: (context) {
           final filterCount = _activeFilterCount();
           return Wrap(
             spacing: 8,
@@ -655,9 +653,22 @@ class _PrepaidStockPageState extends ConsumerState<PrepaidStockPage> {
               ),
             ],
           );
-        }),
-      ],
-    );
+        });
+      if (narrow) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [titleBlock, const SizedBox(height: 10), buttons],
+        );
+      }
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: titleBlock),
+          const SizedBox(width: 12),
+          buttons,
+        ],
+      );
+    });
   }
 
   Widget _buildSummaryBar() {

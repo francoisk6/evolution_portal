@@ -340,11 +340,11 @@ class _TerranetStockPageState extends ConsumerState<TerranetStockPage> {
     final busy = _loading || _taking;
     final canExport = _exportable != null;
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
+    // Narrow screens: title above the buttons (side by side, the buttons
+    // squeezed the title to one letter per line).
+    return LayoutBuilder(builder: (context, c) {
+      final narrow = c.maxWidth < 640;
+      final titleBlock = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
@@ -367,10 +367,8 @@ class _TerranetStockPageState extends ConsumerState<TerranetStockPage> {
                 ),
               ),
             ],
-          ),
-        ),
-        const SizedBox(width: 12),
-        Wrap(
+          );
+      final buttons = Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
@@ -415,9 +413,22 @@ class _TerranetStockPageState extends ConsumerState<TerranetStockPage> {
               label: const Text('Copy', style: TextStyle(fontSize: 12)),
             ),
           ],
-        ),
-      ],
-    );
+        );
+      if (narrow) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [titleBlock, const SizedBox(height: 10), buttons],
+        );
+      }
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: titleBlock),
+          const SizedBox(width: 12),
+          buttons,
+        ],
+      );
+    });
   }
 
   Widget _banner(

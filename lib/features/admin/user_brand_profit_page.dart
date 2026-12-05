@@ -1496,11 +1496,11 @@ class _UserBrandProfitPageState extends ConsumerState<UserBrandProfitPage> {
 
   Widget _buildHeader(BuildContext context) {
     final theme = Theme.of(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
+    // Narrow screens: title above the buttons. Side by side, the buttons took
+    // the whole width and squeezed the title to one letter per line.
+    return LayoutBuilder(builder: (context, c) {
+      final narrow = c.maxWidth < 640;
+      final titleBlock = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
@@ -1521,10 +1521,8 @@ class _UserBrandProfitPageState extends ConsumerState<UserBrandProfitPage> {
                 ),
               ),
             ],
-          ),
-        ),
-        const SizedBox(width: 12),
-        Wrap(
+          );
+      final buttons = Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
@@ -1570,9 +1568,22 @@ class _UserBrandProfitPageState extends ConsumerState<UserBrandProfitPage> {
               label: const Text('Refresh', style: TextStyle(fontSize: 12)),
             ),
           ],
-        ),
-      ],
-    );
+        );
+      if (narrow) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [titleBlock, const SizedBox(height: 10), buttons],
+        );
+      }
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: titleBlock),
+          const SizedBox(width: 12),
+          buttons,
+        ],
+      );
+    });
   }
 
   List<String> _activeFilterLabels() {
@@ -1928,8 +1939,11 @@ class _UserBrandProfitPageState extends ConsumerState<UserBrandProfitPage> {
               onChanged: _submittingBulk ? null : (v) => setState(() => _overrideExisting = v),
             ),
             const SizedBox(height: 6),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            // Wraps on narrow screens instead of overflowing.
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              runSpacing: 8,
               children: [
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
@@ -1944,7 +1958,6 @@ class _UserBrandProfitPageState extends ConsumerState<UserBrandProfitPage> {
                     style: const TextStyle(fontSize: 12),
                   ),
                 ),
-                const SizedBox(width: 8),
                 FilledButton.icon(
                   style: FilledButton.styleFrom(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
