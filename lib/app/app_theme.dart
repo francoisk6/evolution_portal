@@ -289,17 +289,23 @@ class _Tokens {
   });
 
   AppColors get colors {
-    final s = brightness == Brightness.dark ? _darkStatus : _lightStatus;
+    final dark = brightness == Brightness.dark;
+    final s = dark ? _darkStatus : _lightStatus;
+    // Dark mode: status backgrounds are a soft tint of the status colour over
+    // the card surface (the old fixed deep green / red read heavy, e.g. on
+    // required form fields). Light mode keeps its pastels.
+    Color bg(Color status, Color fixed) =>
+        dark ? Color.alphaBlend(status.withValues(alpha: .14), surface) : fixed;
     return AppColors(
       softSurface: soft,
       border: border,
       muted: muted,
       success: s.success,
-      successBg: s.successBg,
+      successBg: bg(s.success, s.successBg),
       pending: s.pending,
-      pendingBg: s.pendingBg,
+      pendingBg: bg(s.pending, s.pendingBg),
       failed: s.failed,
-      failedBg: s.failedBg,
+      failedBg: bg(s.failed, s.failedBg),
       design: design,
     );
   }
