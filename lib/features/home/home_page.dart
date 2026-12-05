@@ -1150,17 +1150,21 @@ class _V2BalanceCard extends ConsumerWidget {
     final item = items.where((i) => i.currency.toUpperCase() == active).firstOrNull ??
         items.firstOrNull;
 
-    final todayParts = <String>[];
+    // "Today: 88 sales" then one line per currency, so it never wraps
+    // mid-amount on a phone. Profit follows its amount without repeating
+    // the currency code.
+    final todayLines = <String>[];
     if (t != null) {
-      todayParts.add(t.count == 0
-          ? 'No sales yet'
-          : '${t.count} ${t.count == 1 ? 'sale' : 'sales'}');
+      todayLines.add(t.count == 0
+          ? 'Today: no sales yet'
+          : 'Today: ${t.count} ${t.count == 1 ? 'sale' : 'sales'}');
       for (final c in t.currencies) {
-        var part = money(c.customer, c.currency);
+        var line = money(c.customer, c.currency);
         if (!hideProfit && c.profit != null) {
-          part += ' · profit ${money(c.profit!, c.currency)}';
+          line +=
+              ' · profit ${MoneyFormat.format(c.profit!, currencyCode: c.currency)}';
         }
-        todayParts.add(part);
+        todayLines.add(line);
       }
     }
 
@@ -1223,12 +1227,15 @@ class _V2BalanceCard extends ConsumerWidget {
           ),
           const CurrencyCardStrip(
               showBack: false, showNext: false, alignStart: true),
-          if (todayParts.isNotEmpty)
+          if (todayLines.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: Text(
-                'Today: ${todayParts.join(' · ')}',
-                style: text.bodySmall?.copyWith(color: ac.muted),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final l in todayLines)
+                    Text(l, style: text.bodySmall?.copyWith(color: ac.muted)),
+                ],
               ),
             ),
           Wrap(
