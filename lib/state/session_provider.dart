@@ -83,7 +83,7 @@ class SessionState extends ChangeNotifier {
     return const <String, dynamic>{};
   }
 
-  void _applyUserFlags(Map<String, dynamic> data) {
+  void _applyUserFlags(Map<String, dynamic> data, {bool appearance = true}) {
     final profile = data['profile'];
     final profileMap = profile is Map<String, dynamic>
         ? profile
@@ -104,7 +104,9 @@ class SessionState extends ChangeNotifier {
     if (u.isNotEmpty) _username = u;
 
     // Only when the server sent them: an older backend omits both fields and
-    // must not reset the device's choice.
+    // must not reset the device's choice. Skipped for the cached profile at
+    // start-up (it can be older than the device's last choice).
+    if (!appearance) return;
     final design = (profileMap['app_design'] ?? data['app_design'])?.toString() ?? '';
     final theme = (profileMap['app_theme'] ?? data['app_theme'])?.toString() ?? '';
     if (design.isNotEmpty || theme.isNotEmpty) {
@@ -164,7 +166,13 @@ class SessionState extends ChangeNotifier {
         if (raw != null && raw.trim().isNotEmpty) {
           final decoded = jsonDecode(raw);
           final data = _extractData(decoded);
-          _applyUserFlags(data);
+          // The cached profile may predate the last Design/Theme change on
+          // this device (refreshing in Dark came back Light), so the device's
+          // own saved choice wins when there is one; the fresh /me below
+          // still syncs a change made on another device.
+          final hasDeviceChoice = prefs.containsKey(_kAppDesign) ||
+              prefs.containsKey(_kAppTheme);
+          _applyUserFlags(data, appearance: !hasDeviceChoice);
         }
       } catch (_) {
         // ignore
