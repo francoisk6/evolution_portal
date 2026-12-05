@@ -638,8 +638,9 @@ class _CandidatesCardState extends State<_CandidatesCard> {
             else
               LayoutBuilder(
                 builder: (context, constraints) {
+                  // Minus the scrollbar lane (no sideways scroll when it fits).
                   final gridWidth = _CandidateGrid.widthFor(
-                    constraints.maxWidth,
+                    constraints.maxWidth - scrollbarGutter(context),
                   );
                   return GutterScrollbar(
           axis: Axis.horizontal,

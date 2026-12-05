@@ -608,7 +608,9 @@ class _BatchGridPageState extends ConsumerState<BatchGridPage> {
   Widget _buildGrid(List<BatchRecord> records, List<BatchBrand> brands) {
     return LayoutBuilder(
       builder: (ctx, constraints) {
-        final gridW = max(_kTotalWidth, constraints.maxWidth);
+        // Minus the scrollbar lane, so a filled table never scrolls sideways.
+        final gridW = max(
+            _kTotalWidth, constraints.maxWidth - scrollbarGutter(context));
         return GutterScrollbar(
           axis: Axis.horizontal,
           controller: _hScroll,

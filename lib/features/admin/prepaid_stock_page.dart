@@ -1105,7 +1105,8 @@ class _PrepaidStockPageState extends ConsumerState<PrepaidStockPage> {
   Widget _buildGrid(BuildContext context, List<PrepaidStockRow> rows) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final maxWidth = constraints.maxWidth;
+        // Minus the scrollbar lane, so a filled table never scrolls sideways.
+        final maxWidth = constraints.maxWidth - scrollbarGutter(context);
         final maxHeight = constraints.maxHeight;
         final headerRed = AppColors.of(context).failed;
         final headerBg = AppColors.of(context).failedBg;

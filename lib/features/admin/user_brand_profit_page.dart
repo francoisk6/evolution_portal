@@ -2040,7 +2040,9 @@ class _UserBrandProfitPageState extends ConsumerState<UserBrandProfitPage> {
                       ],
                     );
                   }
-                  return _buildDesktopTable(context, items, constraints.maxWidth);
+                  // Minus the scrollbar lane (no sideways scroll when it fits).
+                  return _buildDesktopTable(context, items,
+                      constraints.maxWidth - scrollbarGutter(context));
                 },
               ),
             const SizedBox(height: 8),
