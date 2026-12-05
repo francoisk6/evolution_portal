@@ -21,14 +21,32 @@ class TodayCurrency {
   });
 }
 
+/// One order behind the "N processing" pill.
+class TodayProcessingOrder {
+  final int id;
+  final String label;
+  final String time;
+  final String status;
+  const TodayProcessingOrder({
+    required this.id,
+    required this.label,
+    required this.time,
+    required this.status,
+  });
+}
+
 class TodaySummary {
   final int count;
   final int processing;
   final List<TodayCurrency> currencies;
+
+  /// Empty on an older backend that doesn't send them.
+  final List<TodayProcessingOrder> processingOrders;
   const TodaySummary({
     required this.count,
     required this.processing,
     required this.currencies,
+    this.processingOrders = const [],
   });
 
   factory TodaySummary.fromJson(Map<String, dynamic> m) {
@@ -50,10 +68,26 @@ class TodaySummary {
         ));
       }
     }
+    final orders = <TodayProcessingOrder>[];
+    final rawOrders = m['processing_orders'];
+    if (rawOrders is List) {
+      for (final o in rawOrders) {
+        if (o is! Map) continue;
+        final id = i(o['id']);
+        if (id <= 0) continue;
+        orders.add(TodayProcessingOrder(
+          id: id,
+          label: '${o['label'] ?? ''}'.trim(),
+          time: '${o['time'] ?? ''}'.trim(),
+          status: '${o['status'] ?? ''}'.trim(),
+        ));
+      }
+    }
     return TodaySummary(
       count: i(m['count']),
       processing: i(m['processing']),
       currencies: list,
+      processingOrders: orders,
     );
   }
 }

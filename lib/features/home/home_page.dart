@@ -1127,11 +1127,66 @@ class _V2Tile extends StatelessWidget {
 /// V2 Home top card: available balance in the active currency (with the
 /// currency chips to switch it), today's completed sales and profit, a
 /// "N processing" pill, and shortcuts to Activity and the Wallet statement.
-class _V2BalanceCard extends ConsumerWidget {
+class _V2BalanceCard extends ConsumerStatefulWidget {
   const _V2BalanceCard();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_V2BalanceCard> createState() => _V2BalanceCardState();
+}
+
+class _V2BalanceCardState extends ConsumerState<_V2BalanceCard>
+    with TransactionDetailOpener<_V2BalanceCard> {
+  /// "N processing" pill: one order opens its popup, several show a short
+  /// list to pick from; an older backend without the ids goes to Activity.
+  Future<void> _openProcessing(TodaySummary t) async {
+    final orders = t.processingOrders;
+    if (orders.isEmpty) {
+      context.go(R.transactions);
+      return;
+    }
+    if (orders.length == 1) {
+      await openTransactionDetail(orders.first.id);
+      return;
+    }
+    final ac = AppColors.of(context);
+    final picked = await showDialog<int>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text('${t.processing} processing'),
+        children: [
+          for (final o in orders)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, o.id),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          o.label.isEmpty ? 'Order #${o.id}' : o.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        Text('#${o.id} · ${o.time}',
+                            style: TextStyle(fontSize: 12, color: ac.muted)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  StatusPill(status: o.status, color: ac.pending),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+    if (picked != null && mounted) await openTransactionDetail(picked);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     // valueOrNull: a failed balance load (offline, server error) must not
     // throw out of build and blank Home; the card then shows "—".
     final bal = ref.watch(currentBalanceProvider).valueOrNull;
@@ -1217,7 +1272,7 @@ class _V2BalanceCard extends ConsumerWidget {
               if (t != null && t.processing > 0)
                 InkWell(
                   borderRadius: BorderRadius.circular(999),
-                  onTap: () => context.go(R.transactions),
+                  onTap: () => _openProcessing(t),
                   child: StatusPill(
                     status: '${t.processing} processing',
                     color: ac.pending,
