@@ -343,24 +343,25 @@ class _TransactionHistoryPageState
   bool _summaryExpanded = true;
   bool _isExporting = false;
 
-  // V2: cards at every width unless the user switches to the grid (kept on
-  // this device).
-  static const _kV2GridPref = 'tx.v2_grid';
-  bool _v2Grid = false;
+  // V2 follows V1's automatic layout (cards on phones, grid on wide
+  // screens); on wide screens the user can switch the grid to cards
+  // (kept on this device).
+  static const _kV2GridPref = 'tx.v2_wide_cards';
+  bool _v2WideCards = false;
 
   Future<void> _loadV2GridPref() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final v = prefs.getBool(_kV2GridPref) ?? false;
-      if (mounted && v != _v2Grid) setState(() => _v2Grid = v);
+      if (mounted && v != _v2WideCards) setState(() => _v2WideCards = v);
     } catch (_) {}
   }
 
-  Future<void> _toggleV2Grid() async {
-    setState(() => _v2Grid = !_v2Grid);
+  Future<void> _toggleV2WideCards() async {
+    setState(() => _v2WideCards = !_v2WideCards);
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(_kV2GridPref, _v2Grid);
+      await prefs.setBool(_kV2GridPref, _v2WideCards);
     } catch (_) {}
   }
 
@@ -1218,17 +1219,18 @@ class _TransactionHistoryPageState
     final isCompact = w < 980;
     final isPortrait = mq.orientation == Orientation.portrait;
     final v2 = AppColors.of(context).isV2;
-    final useGrid = v2 ? _v2Grid : (!isCompact || !isPortrait);
+    final wideLayout = !isCompact || !isPortrait;
+    final useGrid = v2 ? (wideLayout && !_v2WideCards) : wideLayout;
     // V1 shows the summary header only in phone portrait; V2 card view always.
     final showSummaryHeader = v2 ? !useGrid : (isCompact && isPortrait);
     final quick = V2DateRange.match(st.filters.from, st.filters.to);
     return PageActions(
       actions: [
-        if (v2)
+        if (v2 && wideLayout)
           PageAction(
-            label: _v2Grid ? 'Card view' : 'Grid view',
-            icon: _v2Grid ? Icons.view_agenda_outlined : Icons.grid_on,
-            onTap: _toggleV2Grid,
+            label: useGrid ? 'Card view' : 'Grid view',
+            icon: useGrid ? Icons.view_agenda_outlined : Icons.grid_on,
+            onTap: _toggleV2WideCards,
           ),
         PageAction(
           label: _isExporting ? 'Exporting...' : 'Export Excel',
@@ -1962,8 +1964,9 @@ class _TxGrid extends StatelessWidget {
           (s, c) => s + (c.key == 'brand' ? 0 : c.width),
         );
 
-        final brandW =
-            (constraints.maxWidth - fixedW - 2).clamp(minBrandW, 100000.0);
+        // Minus the scrollbar lane, so a filled table never scrolls sideways.
+        final availW = constraints.maxWidth - scrollbarGutter(context);
+        final brandW = (availW - fixedW - 2).clamp(minBrandW, 100000.0);
 
         final cols = baseCols.map((c) {
           if (c.key != 'brand') return c;
