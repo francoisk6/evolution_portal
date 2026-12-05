@@ -18,6 +18,7 @@ import 'package:evolution_portal/utils/notify.dart';
 import '../../app/app_theme.dart';
 import '../../widgets/status_pill.dart';
 import '../../widgets/v2_chips.dart';
+import '../../widgets/gutter_scrollbar.dart';
 import 'package:evolution_portal/widgets/page_action_bar.dart'
     show PageActions, PageAction, pageActions;
 
@@ -1800,7 +1801,7 @@ class _BalanceCardsList extends StatelessWidget {
 
     final showLoadMore = state.hasMore && !state.loading;
 
-    return Scrollbar(
+    return GutterScrollbar(
       controller: vCtl,
       thumbVisibility: true,
       trackVisibility: true,
@@ -2506,7 +2507,8 @@ class _BalanceGrid extends StatelessWidget {
           );
         }
 
-        return Scrollbar(
+        return GutterScrollbar(
+          axis: Axis.horizontal,
           controller: hCtl,
           thumbVisibility: true,
           trackVisibility: true,
@@ -2529,7 +2531,7 @@ class _BalanceGrid extends StatelessWidget {
                   children: [
                     headerRow(),
                     Expanded(
-                      child: Scrollbar(
+                      child: GutterScrollbar(
                         controller: vCtl,
                         thumbVisibility: true,
                         trackVisibility: true,

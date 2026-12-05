@@ -11,6 +11,7 @@ import '../../services/terranet_stock_service.dart';
 import '../../state/session_provider.dart';
 import '../../utils/file_download.dart';
 import '../../app/app_theme.dart';
+import '../../widgets/gutter_scrollbar.dart';
 import '../../widgets/page_action_bar.dart'
     show PageAction, PageActions;
 
@@ -712,7 +713,8 @@ class _TerranetStockPageState extends ConsumerState<TerranetStockPage> {
       );
     }
 
-    return Scrollbar(
+    return GutterScrollbar(
+          axis: Axis.horizontal,
       controller: _typesCtl,
       thumbVisibility: true,
       child: SingleChildScrollView(
@@ -977,7 +979,7 @@ class _TerranetStockPageState extends ConsumerState<TerranetStockPage> {
       actions: actions,
       child: ScrollConfiguration(
         behavior: const EvolutionScrollBehavior(showScrollbars: false),
-        child: Scrollbar(
+        child: GutterScrollbar(
           controller: _pageCtl,
           thumbVisibility: true,
           trackVisibility: true,

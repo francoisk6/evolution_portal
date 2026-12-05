@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'gutter_scrollbar.dart';
 
 class GridScrollContainer extends StatelessWidget {
   final Widget child;
@@ -34,7 +35,7 @@ class GridScrollContainer extends StatelessWidget {
 
         if (!showScrollbar) return scrollView;
 
-        return Scrollbar(
+        return GutterScrollbar(
           controller: controller,
           thumbVisibility: true,
           trackVisibility: true,

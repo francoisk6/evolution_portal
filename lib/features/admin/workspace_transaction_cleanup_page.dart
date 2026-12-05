@@ -10,6 +10,7 @@ import '../../state/page_refresh_provider.dart';
 import '../../state/session_provider.dart';
 import '../../state/transaction_history_provider.dart';
 import '../../app/app_theme.dart';
+import '../../widgets/gutter_scrollbar.dart';
 
 class WorkspaceTransactionCleanupPage extends ConsumerStatefulWidget {
   const WorkspaceTransactionCleanupPage({super.key});
@@ -640,7 +641,8 @@ class _CandidatesCardState extends State<_CandidatesCard> {
                   final gridWidth = _CandidateGrid.widthFor(
                     constraints.maxWidth,
                   );
-                  return Scrollbar(
+                  return GutterScrollbar(
+          axis: Axis.horizontal,
                     controller: _horizontalController,
                     thumbVisibility: true,
                     interactive: true,

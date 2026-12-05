@@ -1,6 +1,8 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
+import '../widgets/gutter_scrollbar.dart';
+
 class EvolutionScrollRegistry {
   static final ValueNotifier<ScrollableState?> activeScrollable =
       ValueNotifier<ScrollableState?>(null);
@@ -211,12 +213,23 @@ class EvolutionScrollBehavior extends MaterialScrollBehavior {
 
     if (!showScrollbars) return activatedChild;
 
+    // Give the bar its own lane beside the content instead of drawing it on
+    // top (see GutterScrollbar).
+    final g = scrollbarGutter(context);
+    final vertical = axisDirectionToAxis(details.direction) == Axis.vertical;
     return Scrollbar(
       controller: details.controller,
       thumbVisibility: true,
       trackVisibility: true,
       interactive: true,
-      child: activatedChild,
+      child: g == 0
+          ? activatedChild
+          : Padding(
+              padding: vertical
+                  ? EdgeInsets.only(right: g)
+                  : EdgeInsets.only(bottom: g),
+              child: activatedChild,
+            ),
     );
   }
 }

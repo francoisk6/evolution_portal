@@ -12,6 +12,7 @@ import '../../state/session_provider.dart';
 import '../../utils/file_download.dart';
 import '../../utils/money_format.dart';
 import '../../app/app_theme.dart';
+import '../../widgets/gutter_scrollbar.dart';
 import '../../widgets/page_action_bar.dart' show PageAction, PageActions;
 
 class _ComboBoxOption<T> {
@@ -174,7 +175,7 @@ class _SearchableDropdownField<T> extends StatelessWidget {
                                     style: TextStyle(fontSize: 12),
                                   ),
                                 )
-                              : Scrollbar(
+                              : GutterScrollbar(
                                   controller: scrollCtl,
                                   thumbVisibility: true,
                                   interactive: true,
@@ -469,7 +470,7 @@ class _SearchableMultiSelectField<T> extends StatelessWidget {
                                     style: TextStyle(fontSize: 12),
                                   ),
                                 )
-                              : Scrollbar(
+                              : GutterScrollbar(
                                   controller: scrollCtl,
                                   thumbVisibility: true,
                                   interactive: true,
@@ -2547,7 +2548,8 @@ class _UserBrandProfitPageState extends ConsumerState<UserBrandProfitPage> {
       );
     }
 
-    return Scrollbar(
+    return GutterScrollbar(
+          axis: Axis.horizontal,
       controller: _hListCtl,
       thumbVisibility: true,
       trackVisibility: true,
@@ -2569,7 +2571,7 @@ class _UserBrandProfitPageState extends ConsumerState<UserBrandProfitPage> {
               children: [
                 headerRow(),
                 Expanded(
-                  child: Scrollbar(
+                  child: GutterScrollbar(
                     controller: _vListCtl,
                     thumbVisibility: true,
                     trackVisibility: true,
@@ -2649,7 +2651,7 @@ class _UserBrandProfitPageState extends ConsumerState<UserBrandProfitPage> {
       actions: actions,
       child: ScrollConfiguration(
         behavior: const EvolutionScrollBehavior(showScrollbars: false),
-        child: Scrollbar(
+        child: GutterScrollbar(
           controller: _pageCtl,
           thumbVisibility: true,
           trackVisibility: true,

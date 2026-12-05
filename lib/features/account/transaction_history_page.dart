@@ -27,6 +27,7 @@ import '../../app/app_theme.dart';
 import '../../widgets/status_pill.dart';
 import '../../widgets/v2_chips.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../widgets/gutter_scrollbar.dart';
 
 class TransactionHistoryPage extends ConsumerStatefulWidget {
   const TransactionHistoryPage({super.key});
@@ -2237,7 +2238,7 @@ class _TxGrid extends StatelessWidget {
           return const SizedBox(height: 4);
         }
 
-        return Scrollbar(
+        return GutterScrollbar(
           controller: vCtl,
           thumbVisibility: true,
           trackVisibility: true,
@@ -2358,7 +2359,7 @@ class _TxCardsList extends StatelessWidget {
     // +1 for footer
     final itemCount = st.items.length + 1;
 
-    return Scrollbar(
+    return GutterScrollbar(
       controller: vCtl,
       thumbVisibility: true,
       trackVisibility: true,

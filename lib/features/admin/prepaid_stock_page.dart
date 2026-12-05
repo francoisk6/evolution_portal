@@ -6,6 +6,7 @@ import '../../data/models/prepaid_stock.dart';
 import '../../services/prepaid_stock_service.dart';
 import '../../state/session_provider.dart';
 import '../../app/app_theme.dart';
+import '../../widgets/gutter_scrollbar.dart';
 import '../../widgets/page_action_bar.dart'
     show PageAction, PageActions, pageActions;
 
@@ -221,7 +222,7 @@ class _SearchableMultiSelectField<T> extends StatelessWidget {
                                     style: TextStyle(fontSize: 12),
                                   ),
                                 )
-                              : Scrollbar(
+                              : GutterScrollbar(
                                   controller: scrollCtl,
                                   thumbVisibility: true,
                                   interactive: true,
@@ -1262,7 +1263,7 @@ class _PrepaidStockPageState extends ConsumerState<PrepaidStockPage> {
                 children: [
                   headerRow(), // stays fixed; only the rows below scroll
                   Expanded(
-                    child: Scrollbar(
+                    child: GutterScrollbar(
                       controller: _vGridCtl,
                       thumbVisibility: true,
                       child: ListView.builder(
@@ -1462,7 +1463,7 @@ class _PrepaidStockPageState extends ConsumerState<PrepaidStockPage> {
   Widget _buildNarrowLayout(BuildContext context) {
     return ScrollConfiguration(
       behavior: const EvolutionScrollBehavior(showScrollbars: false),
-      child: Scrollbar(
+      child: GutterScrollbar(
         controller: _pageCtl,
         thumbVisibility: true,
         trackVisibility: true,

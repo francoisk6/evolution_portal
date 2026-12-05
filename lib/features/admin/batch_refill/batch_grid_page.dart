@@ -16,6 +16,7 @@ import '../../../utils/notify.dart';
 import 'batch_record_edit_sheet.dart';
 import 'batch_refill_providers.dart';
 import '../../../app/app_theme.dart';
+import '../../../widgets/gutter_scrollbar.dart';
 
 // ─── Column layout ────────────────────────────────────────────────────────────
 
@@ -608,7 +609,8 @@ class _BatchGridPageState extends ConsumerState<BatchGridPage> {
     return LayoutBuilder(
       builder: (ctx, constraints) {
         final gridW = max(_kTotalWidth, constraints.maxWidth);
-        return Scrollbar(
+        return GutterScrollbar(
+          axis: Axis.horizontal,
           controller: _hScroll,
           thumbVisibility: true,
           child: SingleChildScrollView(
@@ -635,7 +637,7 @@ class _BatchGridPageState extends ConsumerState<BatchGridPage> {
                     child: records.isEmpty
                         ? const Center(
                             child: Text('No records. Tap + to add.'))
-                        : Scrollbar(
+                        : GutterScrollbar(
                             controller: _vScroll,
                             thumbVisibility: true,
                             child: ListView.builder(
