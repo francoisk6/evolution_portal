@@ -6,6 +6,7 @@ import '../data/models/catalog_update.dart';
 import '../routing/route_names.dart';
 import '../state/app_info_provider.dart';
 import '../state/catalog_update_provider.dart';
+import '../services/auth_service.dart';
 import '../state/session_provider.dart';
 
 class LeftMenuDrawer extends ConsumerWidget {
@@ -191,6 +192,16 @@ class LeftMenuDrawer extends ConsumerWidget {
                     onTap: () {
                       context.go(R.about);
                       Navigator.pop(context);
+                    },
+                  ),
+                  // Moved here from the top bar.
+                  ListTile(
+                    leading: const Icon(Icons.logout),
+                    title: const Text('Logout'),
+                    onTap: () async {
+                      Navigator.pop(context);
+                      await AuthService.instance.logout();
+                      await ref.read(sessionProvider).logout();
                     },
                   ),
                   const Divider(),

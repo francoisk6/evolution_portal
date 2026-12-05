@@ -7,7 +7,6 @@ import 'package:cached_network_image/cached_network_image.dart';
 import '../routing/route_names.dart';
 import '../app/app_theme.dart';
 import '../state/session_provider.dart';
-import '../services/auth_service.dart';
 import '../app/app_cache_manager.dart';
 import 'brand_logo.dart';
 import 'notification_bell.dart';
@@ -40,7 +39,6 @@ class TopBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final width = MediaQuery.of(context).size.width;
     final session = ref.watch(sessionProvider);
 
     ImageProvider? foreground;
@@ -101,24 +99,7 @@ class TopBar extends ConsumerWidget {
             ),
           ),
         ),
-        if (width > 420)
-          TextButton.icon(
-            onPressed: () async {
-              await AuthService.instance.logout();
-              await ref.read(sessionProvider).logout();
-            },
-            icon: const Icon(Icons.logout, size: 18),
-            label: const Text('Logout'),
-          )
-        else
-          IconButton(
-            tooltip: 'Logout',
-            icon: const Icon(Icons.logout),
-            onPressed: () async {
-              await AuthService.instance.logout();
-              await ref.read(sessionProvider).logout();
-            },
-          ),
+        // Logout lives in the side menu (under About).
         const SizedBox(width: 8),
       ],
     );
