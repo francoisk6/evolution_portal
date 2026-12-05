@@ -943,15 +943,33 @@ class _V2Greeting extends StatelessWidget {
   Widget build(BuildContext context) {
     final h = DateTime.now().hour;
     final part = h < 12 ? 'Good morning' : (h < 18 ? 'Good afternoon' : 'Good evening');
-    final who = name.trim().isEmpty ? '' : ', ${name.trim()}';
+    final n = name.trim();
+    final style = Theme.of(context).textTheme.titleMedium?.copyWith(
+          fontWeight: FontWeight.w700,
+        );
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
-      child: Text(
-        '$part$who',
-        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-      ),
+      child: LayoutBuilder(builder: (context, c) {
+        final oneLine = n.isEmpty ? part : '$part, $n';
+        // Fits on one line: keep it as one. Otherwise greeting on the first
+        // line and the name on its own line, never split mid-name.
+        final tp = TextPainter(
+          text: TextSpan(text: oneLine, style: style),
+          maxLines: 1,
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout();
+        final fits = tp.width <= c.maxWidth;
+        tp.dispose();
+        if (n.isEmpty || fits) return Text(oneLine, style: style);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('$part,', style: style),
+            Text(n, style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ],
+        );
+      }),
     );
   }
 }
