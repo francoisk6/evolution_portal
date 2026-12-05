@@ -2,12 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:cached_network_image/cached_network_image.dart';
 
 import '../routing/route_names.dart';
 import '../app/app_theme.dart';
 import '../state/session_provider.dart';
-import '../app/app_cache_manager.dart';
 import 'brand_logo.dart';
 import 'notification_bell.dart';
 
@@ -40,15 +38,6 @@ class TopBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionProvider);
-
-    ImageProvider? foreground;
-    final url = session.avatarUrl;
-    if (url != null && url.isNotEmpty) {
-      foreground = CachedNetworkImageProvider(
-        url,
-        cacheManager: AppCacheManager.images,
-      );
-    }
 
     return AppBar(
       leading: Builder(
@@ -94,19 +83,7 @@ class TopBar extends ConsumerWidget {
           ),
         if (session.isAdmin) _adminButton(context),
         const NotificationBell(),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8.0),
-          child: InkWell(
-            onTap: () => context.go(R.accountProfile),
-            child: CircleAvatar(
-              radius: 16,
-              backgroundImage: const AssetImage('assets/logo.png'),
-              foregroundImage: foreground,
-              onForegroundImageError: foreground != null ? (_, __) {} : null,
-            ),
-          ),
-        ),
-        // Logout lives in the side menu (under About).
+        // Profile and Logout live in the side menu (avatar removed).
         const SizedBox(width: 8),
       ],
     );
