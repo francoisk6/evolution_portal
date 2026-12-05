@@ -575,19 +575,29 @@ class _HomePageState extends ConsumerState<HomePage> {
           if (_v2Category != null || _expandedSections.contains(sec.id))
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  for (final d in sec.details)
-                    _V2Tile(
-                      key: ValueKey(d.id),
-                      title: d.name,
-                      imageUrl: _mediaUrl(d.avatar),
-                      onTap: () => _openDetail(d),
-                    ),
-                ],
-              ),
+              // As many columns as fit the width; tiles stretch to fill it.
+              child: LayoutBuilder(builder: (context, c) {
+                const gap = 10.0;
+                const minTile = 84.0;
+                final cols =
+                    ((c.maxWidth + gap) / (minTile + gap)).floor().clamp(1, 99);
+                final tileW =
+                    ((c.maxWidth - gap * (cols - 1)) / cols).floorToDouble();
+                return Wrap(
+                  spacing: gap,
+                  runSpacing: gap,
+                  children: [
+                    for (final d in sec.details)
+                      _V2Tile(
+                        key: ValueKey(d.id),
+                        width: tileW,
+                        title: d.name,
+                        imageUrl: _mediaUrl(d.avatar),
+                        onTap: () => _openDetail(d),
+                      ),
+                  ],
+                );
+              }),
             )
           else
             SizedBox(
@@ -1020,11 +1030,15 @@ class _V2Tile extends StatelessWidget {
   final String title;
   final String imageUrl;
   final VoidCallback onTap;
+
+  /// Fixed 92 in the sideways rows; the grid passes its computed width.
+  final double width;
   const _V2Tile({
     super.key,
     required this.title,
     required this.imageUrl,
     required this.onTap,
+    this.width = 92,
   });
 
   @override
@@ -1045,7 +1059,7 @@ class _V2Tile extends StatelessWidget {
           onTap: onTap,
           canRequestFocus: false,
           child: SizedBox(
-            width: 92,
+            width: width,
             height: 102,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
