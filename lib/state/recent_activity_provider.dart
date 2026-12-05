@@ -35,7 +35,7 @@ class RecentActivityNotifier
       final resp = await TransactionService.instance.list(
         dateFrom: _ymd(now.subtract(const Duration(days: 6))),
         dateTo: _ymd(now),
-        limit: 6,
+        limit: 20,
         includeSummary: false,
         includeFilters: false,
         includeBalance: false,
