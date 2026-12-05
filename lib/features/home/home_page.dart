@@ -1215,9 +1215,10 @@ class _V2BalanceCardState extends ConsumerState<_V2BalanceCard>
           : 'Today: ${t.count} ${t.count == 1 ? 'sale' : 'sales'}');
       for (final c in t.currencies) {
         var line = money(c.customer, c.currency);
-        if (!hideProfit && c.profit != null) {
-          line +=
-              ' · profit ${MoneyFormat.format(c.profit!, currencyCode: c.currency)}';
+        // Admins see their own margin (A Profit); dealers their D Profit.
+        final p = c.adminProfit ?? (hideProfit ? null : c.profit);
+        if (p != null) {
+          line += ' · profit ${MoneyFormat.format(p, currencyCode: c.currency)}';
         }
         todayLines.add(line);
       }

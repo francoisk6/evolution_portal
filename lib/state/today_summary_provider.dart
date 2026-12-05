@@ -10,14 +10,18 @@ class TodayCurrency {
   final int count;
   final double customer;
 
-  /// Null when the server hides dealer price / profit for this user.
+  /// D Profit; null when the server hides dealer price / profit.
   final double? profit;
+
+  /// A Profit (dealer - cost); sent only to admins.
+  final double? adminProfit;
 
   const TodayCurrency({
     required this.currency,
     required this.count,
     required this.customer,
     this.profit,
+    this.adminProfit,
   });
 }
 
@@ -65,6 +69,9 @@ class TodaySummary {
           profit: c['d_profit'] == null
               ? null
               : MoneyFormat.tryParse('${c['d_profit']}'),
+          adminProfit: c['a_profit'] == null
+              ? null
+              : MoneyFormat.tryParse('${c['a_profit']}'),
         ));
       }
     }
