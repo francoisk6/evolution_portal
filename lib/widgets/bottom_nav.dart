@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app/app_theme.dart';
 import '../routing/route_names.dart';
@@ -17,6 +18,35 @@ const double kSideNavMinWidth = 900;
 bool useSideNav(BuildContext context, AppDesign design) =>
     design == AppDesign.v2 &&
     MediaQuery.sizeOf(context).width >= kSideNavMinWidth;
+
+/// V2 side menu collapsed to icons only (remembered on this device).
+class SideNavCollapsedNotifier extends StateNotifier<bool> {
+  SideNavCollapsedNotifier() : super(false) {
+    _load();
+  }
+
+  static const _key = 'nav.side_collapsed';
+
+  Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final v = prefs.getBool(_key) ?? false;
+      if (mounted) state = v;
+    } catch (_) {}
+  }
+
+  Future<void> toggle() async {
+    state = !state;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_key, state);
+    } catch (_) {}
+  }
+}
+
+final sideNavCollapsedProvider =
+    StateNotifierProvider<SideNavCollapsedNotifier, bool>(
+        (ref) => SideNavCollapsedNotifier());
 
 /// Returns tab index for core tabs; null for "other" pages.
 int? _indexFor(String loc) {
@@ -165,6 +195,7 @@ class SideNav extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final idx = _sideIndexFor(location);
     final pending = ref.watch(pendingOrdersProvider.select((s) => s.count));
+    final collapsed = ref.watch(sideNavCollapsedProvider);
     final ac = AppColors.of(context);
 
     void onSelect(int i) {
@@ -192,14 +223,14 @@ class SideNav extends ConsumerWidget {
       );
     }
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        border: Border(right: BorderSide(color: ac.border)),
-      ),
-      child: NavigationRail(
-        extended: true,
+    // Collapsed: icons only, so the live count moves onto the Activity icon.
+    Widget activityIcon(IconData i) =>
+        collapsed ? _navIcon(context, i, 1, pending) : Icon(i);
+
+    final rail = NavigationRail(
+        extended: !collapsed,
         minExtendedWidth: 210,
+        labelType: NavigationRailLabelType.none,
         backgroundColor: Colors.transparent,
         selectedIndex: idx,
         onDestinationSelected: onSelect,
@@ -210,8 +241,8 @@ class SideNav extends ConsumerWidget {
             label: label('Home'),
           ),
           NavigationRailDestination(
-            icon: const Icon(Icons.receipt_long_outlined),
-            selectedIcon: const Icon(Icons.receipt_long),
+            icon: activityIcon(Icons.receipt_long_outlined),
+            selectedIcon: activityIcon(Icons.receipt_long),
             label: label('Activity', live: true),
           ),
           NavigationRailDestination(
@@ -230,6 +261,90 @@ class SideNav extends ConsumerWidget {
             label: label('Refresh'),
           ),
         ],
+      );
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          rail,
+          _CollapseHandle(
+            collapsed: collapsed,
+            onTap: () => ref.read(sideNavCollapsedProvider.notifier).toggle(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Thin vertical bar on the side menu's edge; the whole bar and its round
+/// chevron button collapse / expand the menu.
+class _CollapseHandle extends StatefulWidget {
+  final bool collapsed;
+  final VoidCallback onTap;
+  const _CollapseHandle({required this.collapsed, required this.onTap});
+
+  @override
+  State<_CollapseHandle> createState() => _CollapseHandleState();
+}
+
+class _CollapseHandleState extends State<_CollapseHandle> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final ac = AppColors.of(context);
+    final line = _hover ? cs.primary.withValues(alpha: .45) : ac.border;
+    return Tooltip(
+      message: widget.collapsed ? 'Expand menu' : 'Collapse menu',
+      waitDuration: const Duration(milliseconds: 400),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          child: SizedBox(
+            width: 22,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                // The edge line (replaces the old right border).
+                Positioned(
+                  right: 0,
+                  top: 0,
+                  bottom: 0,
+                  child: Container(width: _hover ? 2 : 1, color: line),
+                ),
+                Positioned(
+                  right: 1,
+                  child: Container(
+                    width: 20,
+                    height: 20,
+                    decoration: BoxDecoration(
+                      color: cs.surface,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: line),
+                    ),
+                    child: Icon(
+                      widget.collapsed
+                          ? Icons.chevron_right
+                          : Icons.chevron_left,
+                      size: 16,
+                      color: _hover ? cs.primary : ac.muted,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
