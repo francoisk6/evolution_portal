@@ -20,6 +20,7 @@ import '../../app/app_scroll_behavior.dart';
 import '../../widgets/history_text_field.dart';
 import '../../app/app_theme.dart';
 import '../../state/session_provider.dart';
+import '../account/transaction_history_page.dart' show TransactionDetailOpener;
 import '../../state/today_summary_provider.dart';
 import '../../state/recent_activity_provider.dart';
 import '../../state/current_balance_provider.dart';
@@ -1212,11 +1213,18 @@ class _V2BalanceCard extends ConsumerWidget {
 }
 
 /// V2 Home, wide screens: the last few orders with live status pills.
-class _V2LiveFeed extends ConsumerWidget {
+/// Tapping one opens the same detail popup as the Transactions page.
+class _V2LiveFeed extends ConsumerStatefulWidget {
   const _V2LiveFeed();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_V2LiveFeed> createState() => _V2LiveFeedState();
+}
+
+class _V2LiveFeedState extends ConsumerState<_V2LiveFeed>
+    with TransactionDetailOpener<_V2LiveFeed> {
+  @override
+  Widget build(BuildContext context) {
     final items = ref.watch(recentActivityProvider);
     final cs = Theme.of(context).colorScheme;
     final ac = AppColors.of(context);
@@ -1250,7 +1258,7 @@ class _V2LiveFeed extends ConsumerWidget {
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            onTap: () => context.go(R.transactions),
+            onTap: () => openTransactionDetail(e.id),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
               child: Row(

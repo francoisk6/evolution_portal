@@ -12,6 +12,7 @@ import '../../data/models/transaction_history.dart';
 import '../../services/api_service.dart';
 import '../../services/transaction_service.dart';
 import '../../state/pending_orders_provider.dart';
+import '../../state/recent_activity_provider.dart';
 import '../../state/transaction_history_provider.dart';
 import '../../state/session_provider.dart';
 import '../../state/page_refresh_provider.dart';
@@ -335,10 +336,8 @@ class _SearchableDropdownField<T> extends StatelessWidget {
 }
 
 class _TransactionHistoryPageState
-    extends ConsumerState<TransactionHistoryPage> {
-  // Text colours follow the theme (were fixed greys).
-  Color get _fg => Theme.of(context).colorScheme.onSurface;
-  Color get _fgSoft => AppColors.of(context).muted;
+    extends ConsumerState<TransactionHistoryPage>
+    with TransactionDetailOpener<TransactionHistoryPage> {
 
   bool _summaryExpanded = true;
   bool _isExporting = false;
@@ -1189,544 +1188,6 @@ class _TransactionHistoryPageState
 
   /// Superuser: confirm, then cancel this Failed transaction with a negative
   /// "Reconciled" row. Returns true when it was reconciled.
-  Future<bool> _confirmAndReconcile(
-      BuildContext ctx, TransactionDetail detail) async {
-    final ok = await showDialog<bool>(
-      context: ctx,
-      builder: (c) => AlertDialog(
-        title: Text('Reconcile #${detail.id}?'),
-        content: Text(
-          'Only reconcile after confirming there was no real purchase on the '
-          'provider.\n\n'
-          'A "Reconciled" row with negative amounts (dealer '
-          '-${detail.amounts.dealer} ${detail.currency}) is added next to this '
-          'one and refunds the balance. Both rows stay in the history.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(c).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(c).pop(true),
-            child: const Text('Reconcile'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return false;
-
-    try {
-      final msg = await TransactionService.instance.reconcile(detail.id);
-      if (!mounted) return true;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-      ref.read(transactionHistoryProvider.notifier).refresh();
-      return true;
-    } catch (e) {
-      if (!mounted) return false;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Reconcile failed: $e')));
-      return false;
-    }
-  }
-
-  Future<void> _openDetail(TransactionListItem item) =>
-      _openDetailById(item.id, item: item);
-
-  /// By id so the reconciliation link can jump straight to the other row of
-  /// the pair, wherever it is in the list.
-  Future<void> _openDetailById(int id, {TransactionListItem? item}) async {
-    try {
-      final detail = await TransactionService.instance.detail(id);
-      if (!mounted) return;
-
-      // ─────────────────────────────────────────────────────────────
-      // Online Purchase Order Check (before opening note)
-      // Call when:
-      //   - note is empty OR
-      //   - note cannot be parsed into a JSON Map OR
-      //   - note.status != "done"
-      // Order number is the client number/pin.
-      // ─────────────────────────────────────────────────────────────
-
-      String normalizeOrderNumber(String s) {
-        final t = s.trim();
-        if (t.isEmpty) return '';
-        return t.startsWith('#') ? t : '#$t';
-      }
-
-      bool isNoteEmpty(dynamic note) {
-        if (note == null) return true;
-        if (note is String) {
-          final s = note.trim();
-          if (s.isEmpty) return true;
-          if (s == '-' || s.toLowerCase() == 'null') return true;
-          if (s == '{}' || s == '[]') return true;
-          return false;
-        }
-        if (note is Map) return note.isEmpty;
-        if (note is List) return note.isEmpty;
-        return false;
-      }
-
-      dynamic tryDecodeJsonish(String s) {
-        final t = s.trim();
-        if (t.isEmpty) return null;
-        try {
-          return jsonDecode(t);
-        } catch (_) {
-          // Best-effort python-ish repr.
-          if ((t.startsWith('{') && t.endsWith('}')) ||
-              (t.startsWith('[') && t.endsWith(']'))) {
-            var x = t;
-            x = x.replaceAll("'", '"');
-            x = x.replaceAll(RegExp(r'\bNone\b'), 'null');
-            x = x.replaceAll(RegExp(r'\bTrue\b'), 'true');
-            x = x.replaceAll(RegExp(r'\bFalse\b'), 'false');
-            try {
-              return jsonDecode(x);
-            } catch (_) {
-              return null;
-            }
-          }
-          return null;
-        }
-      }
-
-      Map<String, dynamic>? tryParseNoteMap(dynamic note) {
-        if (note is Map<String, dynamic>) return note;
-        if (note is Map) return note.cast<String, dynamic>();
-        if (note is String) {
-          final decoded = tryDecodeJsonish(note);
-          if (decoded is Map<String, dynamic>) return decoded;
-          if (decoded is Map) return decoded.cast<String, dynamic>();
-        }
-        return null;
-      }
-
-      bool isDoneStatus(dynamic v) {
-        if (v == null) return false;
-        final s = v.toString().trim().toLowerCase();
-        return s == 'done';
-      }
-
-      String? pickString(Map<String, dynamic> m, List<String> keys) {
-        for (final k in keys) {
-          if (!m.containsKey(k)) continue;
-          final v = m[k];
-          if (v == null) continue;
-          final s = v.toString().trim();
-          if (s.isNotEmpty) return s;
-        }
-        return null;
-      }
-
-      dynamic noteForUi = detail.note;
-      final noteMap = tryParseNoteMap(noteForUi);
-      final noteStatus = noteMap == null ? null : noteMap['status'];
-      // A reconciled pair is closed: nothing to ask the provider.
-      final shouldCheckOrder = detail.reconciliation == null &&
-          (isNoteEmpty(noteForUi) ||
-              noteMap == null ||
-              !isDoneStatus(noteStatus));
-
-      if (shouldCheckOrder) {
-        final orderNumber = normalizeOrderNumber(
-            (detail.client.number.trim().isNotEmpty)
-                ? detail.client.number
-                : (item?.client.number ?? ''));
-
-        final sectorName = (detail.context.sectorLabel.trim().isNotEmpty)
-            ? detail.context.sectorLabel.trim()
-            : (item?.context.sectorLabel.trim().isNotEmpty ?? false)
-                ? item!.context.sectorLabel.trim()
-                : 'FlashVision';
-
-        try {
-          final resp =
-              await TransactionService.instance.onlinePurchaseOrderCheck(
-            orderNumber: orderNumber,
-            sectorName: sectorName,
-            transactionId: detail.id,
-          );
-
-          final merged = <String, dynamic>{};
-          if (noteMap != null) {
-            merged.addAll(noteMap);
-          } else {
-            // Preserve whatever was there.
-            final raw = (noteForUi == null) ? '' : noteForUi.toString();
-            if (raw.trim().isNotEmpty) merged['note_raw'] = raw;
-          }
-
-          merged['order_checked_at'] = DateTime.now().toIso8601String();
-          merged['order_check'] = resp;
-
-          final data = resp['data'];
-          if (data is Map) {
-            final dataMap = data.cast<String, dynamic>();
-            final providerStatus = pickString(
-                dataMap, const ['status', 'order_status', 'state', 'result']);
-            if (providerStatus != null && providerStatus.trim().isNotEmpty) {
-              final prev = merged['status'];
-              if (prev != null && prev.toString() != providerStatus) {
-                merged['previous_status'] = prev;
-              }
-              merged['status'] = providerStatus;
-            }
-          }
-
-          noteForUi = merged;
-        } catch (e) {
-          // Non-fatal: show the note dialog anyway.
-          final merged = <String, dynamic>{};
-          if (noteMap != null) {
-            merged.addAll(noteMap);
-          } else {
-            final raw = (noteForUi == null) ? '' : noteForUi.toString();
-            if (raw.trim().isNotEmpty) merged['note_raw'] = raw;
-          }
-          merged['order_checked_at'] = DateTime.now().toIso8601String();
-          merged['order_check'] = {'success': false, 'message': e.toString()};
-          noteForUi = merged;
-        }
-      }
-
-      if (!mounted) return;
-
-      await showDialog<void>(
-        context: context,
-        barrierDismissible: true,
-        builder: (ctx) {
-          bool dataNotEmpty(dynamic v) {
-            if (v == null) return false;
-            if (v is String) {
-              final s = v.trim();
-              if (s.isEmpty) return false;
-              if (s == '-' || s.toLowerCase() == 'null') return false;
-              if (s == '{}' || s == '[]') return false;
-              return true;
-            }
-            if (v is Map) return v.isNotEmpty;
-            if (v is List) return v.isNotEmpty;
-            return true;
-          }
-
-          bool isSuccessTrue(dynamic v) {
-            if (v == null) return false;
-            if (v is bool) return v;
-            if (v is num) return v != 0;
-            if (v is String) {
-              final s = v.trim().toLowerCase();
-              return s == 'yes' || s == 'true' || s == '1' || s == 'ok';
-            }
-            return false;
-          }
-
-          dynamic pickNoteForDisplay(dynamic note) {
-            // If we have an order-check response with non-empty data,
-            // show ONLY the provider `data` block in the Note section.
-            //
-            // If `order_check.data` is empty AND `order_check.success` is true,
-            // we hide the whole Order Check block (to avoid clutter).
-            if (note is Map) {
-              final oc = note['order_check'];
-              if (oc is Map) {
-                final data = oc['data'];
-                final success = oc['success'];
-
-                if (isSuccessTrue(success) && !dataNotEmpty(data)) {
-                  final cleaned =
-                      Map<String, dynamic>.from(note.cast<String, dynamic>());
-                  cleaned.remove('order_check');
-                  cleaned.remove('order_checked_at');
-                  cleaned.remove('order_checked');
-                  return cleaned;
-                }
-
-                if (dataNotEmpty(data)) return data;
-              }
-
-              // Fallback: if note itself contains a non-empty `data` key.
-              final data = note['data'];
-              if (dataNotEmpty(data)) return data;
-            }
-            return note;
-          }
-
-          final noteForDisplay = hideNoteKeysWithPrefix(
-            ensureNoteFields(
-              pickNoteForDisplay(noteForUi),
-              status: detail.status,
-              client: '${detail.client.name} (${detail.client.number})',
-              brand: detail.context.brandLabel,
-            ),
-          );
-          final noteText = prettyNote(noteForDisplay);
-
-          TextStyle labelStyle() => TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: _fgSoft,
-              );
-
-          Widget kv(String k, String v) {
-            return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(width: 120, child: Text(k, style: labelStyle())),
-                  Expanded(
-                    child: Text(
-                      v,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: _fg,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }
-
-          final content = SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Transaction #${detail.id}',
-                        style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
-                            color: _fg,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w900),
-                      ),
-                    ),
-                    Text(
-                      detail.currency,
-                      style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                          color: _fg,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w900),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                kv('Date', detail.ts.toLocal().toString()),
-                kv('Status', detail.status),
-                if (detail.reconciliation != null)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SizedBox(
-                          width: 120,
-                          child: Text('Reconciliation', style: labelStyle()),
-                        ),
-                        Expanded(
-                          child: InkWell(
-                            onTap: () {
-                              Navigator.of(ctx).pop();
-                              _openDetailById(detail.reconciliation!.pairId);
-                            },
-                            child: Text(
-                              detail.reconciliation!.label,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: Theme.of(ctx).colorScheme.primary,
-                                decoration: TextDecoration.underline,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                kv('Client', '${detail.client.name} (${detail.client.number})'),
-                kv('Brand', detail.context.brandLabel),
-                const Divider(height: 24),
-                Text(
-                  'Note',
-                  style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                      color: _fg, fontSize: 13, fontWeight: FontWeight.w900),
-                ),
-                const SizedBox(height: 8),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-                  decoration: BoxDecoration(
-                    color: Theme.of(ctx).colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: buildPrettyNoteWidget(
-                    noteForDisplay,
-                    baseStyle: const TextStyle(fontSize: 12, height: 1.25),
-                    keyStyle: TextStyle(
-                      fontSize: 12,
-                      height: 1.25,
-                      fontWeight: FontWeight.w900,
-                      color: AppColors.of(context).failed,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          );
-
-          final mq = MediaQuery.of(ctx);
-          final maxDialogWidth = mq.size.width < 600
-              ? (mq.size.width - 24).clamp(280.0, 520.0)
-              : 760.0;
-
-          Widget actionsBar(BoxConstraints constraints) {
-            final compact = constraints.maxWidth < 360;
-
-            Widget actionBtn({
-              required VoidCallback? onPressed,
-              required IconData icon,
-              required String label,
-            }) {
-              if (compact) {
-                return IconButton(
-                  tooltip: label,
-                  onPressed: onPressed,
-                  icon: Icon(icon),
-                );
-              }
-
-              return TextButton.icon(
-                onPressed: onPressed,
-                icon: Icon(icon),
-                label: Text(label, style: const TextStyle(fontSize: 12)),
-              );
-            }
-
-            return Wrap(
-              alignment: WrapAlignment.end,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: compact ? 2 : 4,
-              runSpacing: 4,
-              children: [
-                if (noteText.isNotEmpty)
-                  actionBtn(
-                    onPressed: () async {
-                      await Clipboard.setData(ClipboardData(text: noteText));
-                      if (!ctx.mounted) return;
-                      ScaffoldMessenger.of(ctx).showSnackBar(
-                        const SnackBar(content: Text('Copied')),
-                      );
-                    },
-                    icon: Icons.copy,
-                    label: 'Copy',
-                  ),
-                if (noteText.isNotEmpty)
-                  actionBtn(
-                    onPressed: () async {
-                      final ok = await shareText(
-                        noteText,
-                        title: 'Transaction #${detail.id}',
-                      );
-                      if (!ctx.mounted) return;
-                      if (!ok) {
-                        await Clipboard.setData(ClipboardData(text: noteText));
-                        if (!ctx.mounted) return;
-                        ScaffoldMessenger.of(ctx).showSnackBar(
-                          const SnackBar(
-                            content: Text('Copied (share not available)'),
-                          ),
-                        );
-                      }
-                    },
-                    icon: Icons.share,
-                    label: 'Share',
-                  ),
-                if (noteText.isNotEmpty)
-                  actionBtn(
-                    onPressed: () async {
-                      final ok = await printText(
-                        'Transaction #${detail.id}',
-                        noteText,
-                      );
-                      if (!ctx.mounted) return;
-                      if (!ok) {
-                        ScaffoldMessenger.of(ctx).showSnackBar(
-                          const SnackBar(
-                            content: Text('Print is not available here'),
-                          ),
-                        );
-                      }
-                    },
-                    icon: Icons.print,
-                    label: 'Print',
-                  ),
-                if (detail.canReconcile)
-                  actionBtn(
-                    onPressed: () async {
-                      final done = await _confirmAndReconcile(ctx, detail);
-                      if (done && ctx.mounted) Navigator.of(ctx).pop();
-                    },
-                    icon: Icons.undo,
-                    label: 'Reconcile',
-                  ),
-                actionBtn(
-                  onPressed: () => Navigator.of(ctx).pop(),
-                  icon: Icons.close,
-                  label: 'Close',
-                ),
-              ],
-            );
-          }
-
-          return Dialog(
-            insetPadding: EdgeInsets.symmetric(
-              horizontal: mq.size.width < 600 ? 12 : 28,
-              vertical: mq.size.height < 700 ? 12 : 24,
-            ),
-            clipBehavior: Clip.antiAlias,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minWidth: mq.size.width < 600 ? 280 : 520,
-                maxWidth: maxDialogWidth,
-                maxHeight: mq.size.height * 0.90,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Flexible(child: content),
-                    const SizedBox(height: 12),
-                    const Divider(height: 1),
-                    const SizedBox(height: 8),
-                    LayoutBuilder(
-                      builder: (context, constraints) =>
-                          actionsBar(constraints),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
-      );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Failed to load detail: $e')));
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     // Global Refresh button (bottom nav) emits a pulse; reload transactions when
@@ -3429,5 +2890,558 @@ class _TxPricesCardState extends State<_TxPricesCard> {
         ),
       ),
     );
+  }
+}
+
+/// The transaction detail popup (order check, note, prices, reconcile), shared
+/// by the Transactions page and the V2 Home "Live activity" column so both
+/// open exactly the same dialog. Mix into a ConsumerState and call
+/// [openTransactionDetail].
+mixin TransactionDetailOpener<T extends ConsumerStatefulWidget>
+    on ConsumerState<T> {
+  // Text colours follow the theme (were fixed greys).
+  Color get _fg => Theme.of(context).colorScheme.onSurface;
+  Color get _fgSoft => AppColors.of(context).muted;
+
+  /// Opens the detail popup for transaction [id].
+  Future<void> openTransactionDetail(int id) => _openDetailById(id);
+
+  Future<bool> _confirmAndReconcile(
+      BuildContext ctx, TransactionDetail detail) async {
+    final ok = await showDialog<bool>(
+      context: ctx,
+      builder: (c) => AlertDialog(
+        title: Text('Reconcile #${detail.id}?'),
+        content: Text(
+          'Only reconcile after confirming there was no real purchase on the '
+          'provider.\n\n'
+          'A "Reconciled" row with negative amounts (dealer '
+          '-${detail.amounts.dealer} ${detail.currency}) is added next to this '
+          'one and refunds the balance. Both rows stay in the history.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(c).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(c).pop(true),
+            child: const Text('Reconcile'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return false;
+
+    try {
+      final msg = await TransactionService.instance.reconcile(detail.id);
+      if (!mounted) return true;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      ref.read(transactionHistoryProvider.notifier).refresh();
+      ref.read(recentActivityProvider.notifier).refresh();
+      return true;
+    } catch (e) {
+      if (!mounted) return false;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Reconcile failed: $e')));
+      return false;
+    }
+  }
+
+  Future<void> _openDetail(TransactionListItem item) =>
+      _openDetailById(item.id, item: item);
+
+  /// By id so the reconciliation link can jump straight to the other row of
+  /// the pair, wherever it is in the list.
+  Future<void> _openDetailById(int id, {TransactionListItem? item}) async {
+    try {
+      final detail = await TransactionService.instance.detail(id);
+      if (!mounted) return;
+
+      // ─────────────────────────────────────────────────────────────
+      // Online Purchase Order Check (before opening note)
+      // Call when:
+      //   - note is empty OR
+      //   - note cannot be parsed into a JSON Map OR
+      //   - note.status != "done"
+      // Order number is the client number/pin.
+      // ─────────────────────────────────────────────────────────────
+
+      String normalizeOrderNumber(String s) {
+        final t = s.trim();
+        if (t.isEmpty) return '';
+        return t.startsWith('#') ? t : '#$t';
+      }
+
+      bool isNoteEmpty(dynamic note) {
+        if (note == null) return true;
+        if (note is String) {
+          final s = note.trim();
+          if (s.isEmpty) return true;
+          if (s == '-' || s.toLowerCase() == 'null') return true;
+          if (s == '{}' || s == '[]') return true;
+          return false;
+        }
+        if (note is Map) return note.isEmpty;
+        if (note is List) return note.isEmpty;
+        return false;
+      }
+
+      dynamic tryDecodeJsonish(String s) {
+        final t = s.trim();
+        if (t.isEmpty) return null;
+        try {
+          return jsonDecode(t);
+        } catch (_) {
+          // Best-effort python-ish repr.
+          if ((t.startsWith('{') && t.endsWith('}')) ||
+              (t.startsWith('[') && t.endsWith(']'))) {
+            var x = t;
+            x = x.replaceAll("'", '"');
+            x = x.replaceAll(RegExp(r'\bNone\b'), 'null');
+            x = x.replaceAll(RegExp(r'\bTrue\b'), 'true');
+            x = x.replaceAll(RegExp(r'\bFalse\b'), 'false');
+            try {
+              return jsonDecode(x);
+            } catch (_) {
+              return null;
+            }
+          }
+          return null;
+        }
+      }
+
+      Map<String, dynamic>? tryParseNoteMap(dynamic note) {
+        if (note is Map<String, dynamic>) return note;
+        if (note is Map) return note.cast<String, dynamic>();
+        if (note is String) {
+          final decoded = tryDecodeJsonish(note);
+          if (decoded is Map<String, dynamic>) return decoded;
+          if (decoded is Map) return decoded.cast<String, dynamic>();
+        }
+        return null;
+      }
+
+      bool isDoneStatus(dynamic v) {
+        if (v == null) return false;
+        final s = v.toString().trim().toLowerCase();
+        return s == 'done';
+      }
+
+      String? pickString(Map<String, dynamic> m, List<String> keys) {
+        for (final k in keys) {
+          if (!m.containsKey(k)) continue;
+          final v = m[k];
+          if (v == null) continue;
+          final s = v.toString().trim();
+          if (s.isNotEmpty) return s;
+        }
+        return null;
+      }
+
+      dynamic noteForUi = detail.note;
+      final noteMap = tryParseNoteMap(noteForUi);
+      final noteStatus = noteMap == null ? null : noteMap['status'];
+      // A reconciled pair is closed: nothing to ask the provider.
+      final shouldCheckOrder = detail.reconciliation == null &&
+          (isNoteEmpty(noteForUi) ||
+              noteMap == null ||
+              !isDoneStatus(noteStatus));
+
+      if (shouldCheckOrder) {
+        final orderNumber = normalizeOrderNumber(
+            (detail.client.number.trim().isNotEmpty)
+                ? detail.client.number
+                : (item?.client.number ?? ''));
+
+        final sectorName = (detail.context.sectorLabel.trim().isNotEmpty)
+            ? detail.context.sectorLabel.trim()
+            : (item?.context.sectorLabel.trim().isNotEmpty ?? false)
+                ? item!.context.sectorLabel.trim()
+                : 'FlashVision';
+
+        try {
+          final resp =
+              await TransactionService.instance.onlinePurchaseOrderCheck(
+            orderNumber: orderNumber,
+            sectorName: sectorName,
+            transactionId: detail.id,
+          );
+
+          final merged = <String, dynamic>{};
+          if (noteMap != null) {
+            merged.addAll(noteMap);
+          } else {
+            // Preserve whatever was there.
+            final raw = (noteForUi == null) ? '' : noteForUi.toString();
+            if (raw.trim().isNotEmpty) merged['note_raw'] = raw;
+          }
+
+          merged['order_checked_at'] = DateTime.now().toIso8601String();
+          merged['order_check'] = resp;
+
+          final data = resp['data'];
+          if (data is Map) {
+            final dataMap = data.cast<String, dynamic>();
+            final providerStatus = pickString(
+                dataMap, const ['status', 'order_status', 'state', 'result']);
+            if (providerStatus != null && providerStatus.trim().isNotEmpty) {
+              final prev = merged['status'];
+              if (prev != null && prev.toString() != providerStatus) {
+                merged['previous_status'] = prev;
+              }
+              merged['status'] = providerStatus;
+            }
+          }
+
+          noteForUi = merged;
+        } catch (e) {
+          // Non-fatal: show the note dialog anyway.
+          final merged = <String, dynamic>{};
+          if (noteMap != null) {
+            merged.addAll(noteMap);
+          } else {
+            final raw = (noteForUi == null) ? '' : noteForUi.toString();
+            if (raw.trim().isNotEmpty) merged['note_raw'] = raw;
+          }
+          merged['order_checked_at'] = DateTime.now().toIso8601String();
+          merged['order_check'] = {'success': false, 'message': e.toString()};
+          noteForUi = merged;
+        }
+      }
+
+      if (!mounted) return;
+
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: true,
+        builder: (ctx) {
+          bool dataNotEmpty(dynamic v) {
+            if (v == null) return false;
+            if (v is String) {
+              final s = v.trim();
+              if (s.isEmpty) return false;
+              if (s == '-' || s.toLowerCase() == 'null') return false;
+              if (s == '{}' || s == '[]') return false;
+              return true;
+            }
+            if (v is Map) return v.isNotEmpty;
+            if (v is List) return v.isNotEmpty;
+            return true;
+          }
+
+          bool isSuccessTrue(dynamic v) {
+            if (v == null) return false;
+            if (v is bool) return v;
+            if (v is num) return v != 0;
+            if (v is String) {
+              final s = v.trim().toLowerCase();
+              return s == 'yes' || s == 'true' || s == '1' || s == 'ok';
+            }
+            return false;
+          }
+
+          dynamic pickNoteForDisplay(dynamic note) {
+            // If we have an order-check response with non-empty data,
+            // show ONLY the provider `data` block in the Note section.
+            //
+            // If `order_check.data` is empty AND `order_check.success` is true,
+            // we hide the whole Order Check block (to avoid clutter).
+            if (note is Map) {
+              final oc = note['order_check'];
+              if (oc is Map) {
+                final data = oc['data'];
+                final success = oc['success'];
+
+                if (isSuccessTrue(success) && !dataNotEmpty(data)) {
+                  final cleaned =
+                      Map<String, dynamic>.from(note.cast<String, dynamic>());
+                  cleaned.remove('order_check');
+                  cleaned.remove('order_checked_at');
+                  cleaned.remove('order_checked');
+                  return cleaned;
+                }
+
+                if (dataNotEmpty(data)) return data;
+              }
+
+              // Fallback: if note itself contains a non-empty `data` key.
+              final data = note['data'];
+              if (dataNotEmpty(data)) return data;
+            }
+            return note;
+          }
+
+          final noteForDisplay = hideNoteKeysWithPrefix(
+            ensureNoteFields(
+              pickNoteForDisplay(noteForUi),
+              status: detail.status,
+              client: '${detail.client.name} (${detail.client.number})',
+              brand: detail.context.brandLabel,
+            ),
+          );
+          final noteText = prettyNote(noteForDisplay);
+
+          TextStyle labelStyle() => TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: _fgSoft,
+              );
+
+          Widget kv(String k, String v) {
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(width: 120, child: Text(k, style: labelStyle())),
+                  Expanded(
+                    child: Text(
+                      v,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: _fg,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
+
+          final content = SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Transaction #${detail.id}',
+                        style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
+                            color: _fg,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w900),
+                      ),
+                    ),
+                    Text(
+                      detail.currency,
+                      style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                          color: _fg,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w900),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                kv('Date', detail.ts.toLocal().toString()),
+                kv('Status', detail.status),
+                if (detail.reconciliation != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 120,
+                          child: Text('Reconciliation', style: labelStyle()),
+                        ),
+                        Expanded(
+                          child: InkWell(
+                            onTap: () {
+                              Navigator.of(ctx).pop();
+                              _openDetailById(detail.reconciliation!.pairId);
+                            },
+                            child: Text(
+                              detail.reconciliation!.label,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: Theme.of(ctx).colorScheme.primary,
+                                decoration: TextDecoration.underline,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                kv('Client', '${detail.client.name} (${detail.client.number})'),
+                kv('Brand', detail.context.brandLabel),
+                const Divider(height: 24),
+                Text(
+                  'Note',
+                  style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                      color: _fg, fontSize: 13, fontWeight: FontWeight.w900),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+                  decoration: BoxDecoration(
+                    color: Theme.of(ctx).colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: buildPrettyNoteWidget(
+                    noteForDisplay,
+                    baseStyle: const TextStyle(fontSize: 12, height: 1.25),
+                    keyStyle: TextStyle(
+                      fontSize: 12,
+                      height: 1.25,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.of(context).failed,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+
+          final mq = MediaQuery.of(ctx);
+          final maxDialogWidth = mq.size.width < 600
+              ? (mq.size.width - 24).clamp(280.0, 520.0)
+              : 760.0;
+
+          Widget actionsBar(BoxConstraints constraints) {
+            final compact = constraints.maxWidth < 360;
+
+            Widget actionBtn({
+              required VoidCallback? onPressed,
+              required IconData icon,
+              required String label,
+            }) {
+              if (compact) {
+                return IconButton(
+                  tooltip: label,
+                  onPressed: onPressed,
+                  icon: Icon(icon),
+                );
+              }
+
+              return TextButton.icon(
+                onPressed: onPressed,
+                icon: Icon(icon),
+                label: Text(label, style: const TextStyle(fontSize: 12)),
+              );
+            }
+
+            return Wrap(
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: compact ? 2 : 4,
+              runSpacing: 4,
+              children: [
+                if (noteText.isNotEmpty)
+                  actionBtn(
+                    onPressed: () async {
+                      await Clipboard.setData(ClipboardData(text: noteText));
+                      if (!ctx.mounted) return;
+                      ScaffoldMessenger.of(ctx).showSnackBar(
+                        const SnackBar(content: Text('Copied')),
+                      );
+                    },
+                    icon: Icons.copy,
+                    label: 'Copy',
+                  ),
+                if (noteText.isNotEmpty)
+                  actionBtn(
+                    onPressed: () async {
+                      final ok = await shareText(
+                        noteText,
+                        title: 'Transaction #${detail.id}',
+                      );
+                      if (!ctx.mounted) return;
+                      if (!ok) {
+                        await Clipboard.setData(ClipboardData(text: noteText));
+                        if (!ctx.mounted) return;
+                        ScaffoldMessenger.of(ctx).showSnackBar(
+                          const SnackBar(
+                            content: Text('Copied (share not available)'),
+                          ),
+                        );
+                      }
+                    },
+                    icon: Icons.share,
+                    label: 'Share',
+                  ),
+                if (noteText.isNotEmpty)
+                  actionBtn(
+                    onPressed: () async {
+                      final ok = await printText(
+                        'Transaction #${detail.id}',
+                        noteText,
+                      );
+                      if (!ctx.mounted) return;
+                      if (!ok) {
+                        ScaffoldMessenger.of(ctx).showSnackBar(
+                          const SnackBar(
+                            content: Text('Print is not available here'),
+                          ),
+                        );
+                      }
+                    },
+                    icon: Icons.print,
+                    label: 'Print',
+                  ),
+                if (detail.canReconcile)
+                  actionBtn(
+                    onPressed: () async {
+                      final done = await _confirmAndReconcile(ctx, detail);
+                      if (done && ctx.mounted) Navigator.of(ctx).pop();
+                    },
+                    icon: Icons.undo,
+                    label: 'Reconcile',
+                  ),
+                actionBtn(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  icon: Icons.close,
+                  label: 'Close',
+                ),
+              ],
+            );
+          }
+
+          return Dialog(
+            insetPadding: EdgeInsets.symmetric(
+              horizontal: mq.size.width < 600 ? 12 : 28,
+              vertical: mq.size.height < 700 ? 12 : 24,
+            ),
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minWidth: mq.size.width < 600 ? 280 : 520,
+                maxWidth: maxDialogWidth,
+                maxHeight: mq.size.height * 0.90,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Flexible(child: content),
+                    const SizedBox(height: 12),
+                    const Divider(height: 1),
+                    const SizedBox(height: 8),
+                    LayoutBuilder(
+                      builder: (context, constraints) =>
+                          actionsBar(constraints),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Failed to load detail: $e')));
+    }
   }
 }
