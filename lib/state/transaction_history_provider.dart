@@ -14,6 +14,9 @@ class TransactionFilters {
   final DateTime? to;
   final String? currency;
   final String? status;
+
+  /// Quick chip: 'processing' | 'done' | 'failed' (server status_group).
+  final String? statusGroup;
   final String? q;
   final int limit;
   final int? userId;
@@ -28,6 +31,7 @@ class TransactionFilters {
     this.to,
     this.currency,
     this.status,
+    this.statusGroup,
     this.q,
     this.limit = 50,
     this.userId,
@@ -43,6 +47,7 @@ class TransactionFilters {
     Object? to = _txUnset,
     Object? currency = _txUnset,
     Object? status = _txUnset,
+    Object? statusGroup = _txUnset,
     Object? q = _txUnset,
     int? limit,
     Object? userId = _txUnset,
@@ -57,6 +62,8 @@ class TransactionFilters {
       to: to is _Unset ? this.to : to as DateTime?,
       currency: currency is _Unset ? this.currency : currency as String?,
       status: status is _Unset ? this.status : status as String?,
+      statusGroup:
+          statusGroup is _Unset ? this.statusGroup : statusGroup as String?,
       q: q is _Unset ? this.q : q as String?,
       limit: limit ?? this.limit,
       userId: userId is _Unset ? this.userId : userId as int?,
@@ -77,6 +84,7 @@ class TransactionFilters {
       limit: limit,
       currency: selected.currency,
       status: selected.status,
+      statusGroup: statusGroup,
       q: selected.q,
       userId: selected.userId,
       sectorId: selected.sectorId,
@@ -351,6 +359,7 @@ class TransactionHistoryNotifier extends StateNotifier<TransactionHistoryState> 
         status: (state.filters.status?.trim().isEmpty ?? true)
             ? null
             : state.filters.status,
+        statusGroup: state.filters.statusGroup,
         q: (state.filters.q?.trim().isEmpty ?? true) ? null : state.filters.q,
         userId: state.filters.userId,
         sectorId: state.filters.sectorId,

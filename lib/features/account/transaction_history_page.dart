@@ -26,6 +26,11 @@ import '../../utils/notify.dart';
 import '../../app/app_theme.dart';
 import '../../widgets/status_pill.dart';
 import '../../widgets/v2_chips.dart';
+import '../../widgets/empty_state.dart';
+import '../../widgets/skeleton.dart';
+import '../../utils/buy_again.dart';
+import 'package:go_router/go_router.dart';
+import '../../routing/route_names.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../widgets/gutter_scrollbar.dart';
 
@@ -363,6 +368,69 @@ class _TransactionHistoryPageState
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_kV2GridPref, _v2WideCards);
     } catch (_) {}
+  }
+
+  void _applyStatusGroup(String? group) {
+    final n = ref.read(transactionHistoryProvider.notifier);
+    final f = ref.read(transactionHistoryProvider).filters;
+    if (f.statusGroup == group) return;
+    n.setFilters(f.copyWith(statusGroup: group, status: null));
+    n.refresh();
+  }
+
+  void _clearFilters() {
+    final n = ref.read(transactionHistoryProvider.notifier);
+    final f = ref.read(transactionHistoryProvider).filters;
+    n.setFilters(f.copyWith(
+      statusGroup: null,
+      status: null,
+      q: null,
+      currency: null,
+      sectorId: null,
+      categoryId: null,
+      productId: null,
+      brandId: null,
+    ));
+    n.refresh();
+  }
+
+  void _buyAgain(TransactionListItem e) =>
+      buyAgain(context, ref, ctx: e.context, client: e.client);
+
+  /// V2 "nothing here": with filters on, offer to clear them; otherwise a
+  /// friendly nudge to buy.
+  Widget? _v2Empty(TransactionHistoryState st) {
+    if (st.errorMessage != null && st.errorMessage!.isNotEmpty) return null;
+    final f = st.filters;
+    final filtered = f.statusGroup != null ||
+        (f.status?.isNotEmpty ?? false) ||
+        (f.q?.isNotEmpty ?? false) ||
+        (f.currency?.isNotEmpty ?? false) ||
+        f.brandId != null ||
+        f.productId != null ||
+        f.categoryId != null ||
+        f.sectorId != null;
+    if (filtered) {
+      return EmptyState(
+        icon: Icons.filter_alt_off_outlined,
+        title: 'No orders match these filters',
+        message: 'Try another period, or clear the filters.',
+        actionLabel: 'Clear filters',
+        actionIcon: Icons.close,
+        onAction: _clearFilters,
+      );
+    }
+    final quick = V2DateRange.match(f.from, f.to);
+    return EmptyState(
+      icon: Icons.receipt_long_outlined,
+      title: quick == V2DateRange.today
+          ? 'No orders today yet'
+          : 'No orders in this period',
+      message: 'Your orders show here, with their live status.',
+      actionLabel: 'Buy',
+      actionIcon: Icons.shopping_bag_outlined,
+      onAction: () => context.go(R.home),
+    );
   }
 
   void _applyQuickRange(V2DateRange r) {
@@ -1262,6 +1330,21 @@ class _TransactionHistoryPageState
                             (st.filters.status?.isNotEmpty ?? false)),
                     onTap: _openFilters),
               ]),
+              const SizedBox(height: 6),
+              V2ChipRow(options: [
+                V2ChipOption('All',
+                    selected: st.filters.statusGroup == null,
+                    onTap: () => _applyStatusGroup(null)),
+                V2ChipOption('Processing',
+                    selected: st.filters.statusGroup == 'processing',
+                    onTap: () => _applyStatusGroup('processing')),
+                V2ChipOption('Done',
+                    selected: st.filters.statusGroup == 'done',
+                    onTap: () => _applyStatusGroup('done')),
+                V2ChipOption('Failed',
+                    selected: st.filters.statusGroup == 'failed',
+                    onTap: () => _applyStatusGroup('failed')),
+              ]),
               const SizedBox(height: 10),
             ],
             if (showSummaryHeader && st.summary != null) ...[
@@ -1302,6 +1385,7 @@ class _TransactionHistoryPageState
                                 ),
                         onRefresh: onRefresh,
                         onTapRow: _openDetail,
+                        emptyState: v2 ? _v2Empty(st) : null,
                       )
                     : _TxCardsList(
                         st: st,
@@ -1311,6 +1395,9 @@ class _TransactionHistoryPageState
                         hideDealerPrice: hideDealerPrice,
                         onRefresh: onRefresh,
                         onTapRow: _openDetail,
+                        onBuyAgain: v2 ? _buyAgain : null,
+                        canBuyAgain: (e) => canBuyAgain(ref, e.context),
+                        emptyState: v2 ? _v2Empty(st) : null,
                       ),
               ),
             ),
@@ -1616,6 +1703,8 @@ class _SumMetric {
 // ------------------------------
 
 class _TxGrid extends StatelessWidget {
+  /// V2: shown instead of "No transactions" when the list is empty.
+  final Widget? emptyState;
   final TransactionHistoryState st;
   final Color fg;
   final Color fgSoft;
@@ -1640,6 +1729,7 @@ class _TxGrid extends StatelessWidget {
     required this.onToggleSummary,
     required this.onTapRow,
     required this.onRefresh,
+    this.emptyState,
   });
 
   double _asNum(String? raw) => MoneyFormat.tryParse(raw ?? '0') ?? 0;
@@ -2226,6 +2316,13 @@ class _TxGrid extends StatelessWidget {
               child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
             );
           }
+          if (st.items.isEmpty && emptyState != null) {
+            // Centred in the visible width, not the (wider) table.
+            return SizedBox(
+              width: constraints.maxWidth,
+              child: emptyState,
+            );
+          }
           if (st.items.isEmpty) {
             return Padding(
               padding: const EdgeInsets.symmetric(vertical: 18),
@@ -2344,6 +2441,13 @@ class _TxCardsList extends StatelessWidget {
   final Future<void> Function(TransactionListItem item) onTapRow;
   final Future<void> Function() onRefresh;
 
+  /// V2: "Buy again" on each card that can be repeated.
+  final void Function(TransactionListItem item)? onBuyAgain;
+  final bool Function(TransactionListItem item)? canBuyAgain;
+
+  /// V2: friendly empty panel and skeleton rows while loading.
+  final Widget? emptyState;
+
   const _TxCardsList({
     required this.st,
     required this.fg,
@@ -2352,6 +2456,9 @@ class _TxCardsList extends StatelessWidget {
     required this.hideDealerPrice,
     required this.onTapRow,
     required this.onRefresh,
+    this.onBuyAgain,
+    this.canBuyAgain,
+    this.emptyState,
   });
 
   @override
@@ -2373,7 +2480,8 @@ class _TxCardsList extends StatelessWidget {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(0, 0, 0, 12),
           itemCount: itemCount,
-          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          separatorBuilder: (context, __) =>
+              SizedBox(height: AppColors.of(context).gap(10)),
           itemBuilder: (context, i) {
             if (i < st.items.length) {
               final e = st.items[i];
@@ -2385,16 +2493,24 @@ class _TxCardsList extends StatelessWidget {
                 showBalance: showBalance,
                 hideDealerPrice: hideDealerPrice,
                 onTap: () => onTapRow(e),
+                onBuyAgain: onBuyAgain != null &&
+                        (canBuyAgain?.call(e) ?? false)
+                    ? () => onBuyAgain!(e)
+                    : null,
               );
             }
 
             // Footer
+            if (st.isInitialLoading && st.items.isEmpty && emptyState != null) {
+              return const SkeletonList(rows: 6, padding: EdgeInsets.zero);
+            }
             if (st.isInitialLoading || st.isLoadingMore) {
               return const Padding(
                 padding: EdgeInsets.symmetric(vertical: 12),
                 child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
               );
             }
+            if (st.items.isEmpty && emptyState != null) return emptyState!;
             if (st.items.isEmpty) {
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: 18),
@@ -2424,6 +2540,7 @@ class _TransactionCard extends StatelessWidget {
   final bool showBalance;
   final bool hideDealerPrice;
   final VoidCallback onTap;
+  final VoidCallback? onBuyAgain;
 
   const _TransactionCard({
     super.key,
@@ -2433,6 +2550,7 @@ class _TransactionCard extends StatelessWidget {
     required this.showBalance,
     required this.hideDealerPrice,
     required this.onTap,
+    this.onBuyAgain,
   });
 
   Color _statusColor(BuildContext context) {
@@ -2530,6 +2648,28 @@ class _TransactionCard extends StatelessWidget {
             ),
           ),
         ],
+        if (item.failureReason != null && item.reconciliation == null) ...[
+          const SizedBox(height: 6),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.info_outline_rounded,
+                  size: 14, color: AppColors.of(context).failed),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  item.failureReason!,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.of(context).failed,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ],
     );
 
@@ -2569,7 +2709,8 @@ class _TransactionCard extends StatelessWidget {
                 ),
               Expanded(
                 child: Padding(
-                  padding: EdgeInsets.all(wide ? 10 : 12),
+                  padding: EdgeInsets.all(
+                      AppColors.of(context).gap(wide ? 10 : 12)),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -2606,6 +2747,21 @@ class _TransactionCard extends StatelessWidget {
                           fg: fgSoft,
                         ),
                       ],
+                      if (onBuyAgain != null)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(
+                            onPressed: onBuyAgain,
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8),
+                            ),
+                            icon: const Icon(Icons.replay_rounded, size: 16),
+                            label: const Text('Buy again',
+                                style: TextStyle(fontSize: 12.5)),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -3387,6 +3543,16 @@ mixin TransactionDetailOpener<T extends ConsumerStatefulWidget>
                     },
                     icon: Icons.print,
                     label: 'Print',
+                  ),
+                if (canBuyAgain(ref, detail.context))
+                  actionBtn(
+                    onPressed: () {
+                      Navigator.of(ctx).pop();
+                      buyAgain(context, ref,
+                          ctx: detail.context, client: detail.client);
+                    },
+                    icon: Icons.replay_rounded,
+                    label: 'Buy again',
                   ),
                 if (detail.canReconcile)
                   actionBtn(

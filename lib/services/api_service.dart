@@ -1805,6 +1805,7 @@ class ApiService {
     bool includeBalance = true,
     String? currency,
     String? status,
+    String? statusGroup,
     String? q,
     int? userId,
     int? sectorId,
@@ -1814,6 +1815,8 @@ class ApiService {
     bool? brandNotNull,
   }) async {
     final qp = <String, String>{
+      if (statusGroup != null && statusGroup.isNotEmpty)
+        'status_group': statusGroup,
       if (dateFrom != null && dateFrom.isNotEmpty) 'date_from': dateFrom,
       if (dateTo != null && dateTo.isNotEmpty) 'date_to': dateTo,
       'limit': '$limit',

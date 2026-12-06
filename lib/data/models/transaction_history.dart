@@ -471,6 +471,11 @@ class TxAmounts {
 
 class TxContext {
   final int brandId;
+
+  /// Brand page of this brand (Buy again); null on an older backend or an
+  /// unlinked brand.
+  final int? groupDetailId;
+  final int? groupSubdetailId;
   final String brandLabel;
   final String productLabel;
   final String categoryLabel;
@@ -479,6 +484,8 @@ class TxContext {
 
   const TxContext({
     required this.brandId,
+    this.groupDetailId,
+    this.groupSubdetailId,
     required this.brandLabel,
     required this.productLabel,
     required this.categoryLabel,
@@ -489,6 +496,8 @@ class TxContext {
   factory TxContext.fromJson(Map<String, dynamic> m) {
     return TxContext(
       brandId: int.tryParse('${m['brand_id'] ?? 0}') ?? 0,
+      groupDetailId: _asIntOrNull(m['group_detail_id']),
+      groupSubdetailId: _asIntOrNull(m['group_subdetail_id']),
       brandLabel: (m['brand_label'] ?? '').toString(),
       productLabel: (m['product_label'] ?? '').toString(),
       categoryLabel: (m['category_label'] ?? '').toString(),
@@ -556,6 +565,9 @@ class TransactionListItem {
   final TxUi? ui;
   final TxReconciliation? reconciliation;
 
+  /// Why a failed row failed (note Message, short); null otherwise.
+  final String? failureReason;
+
   const TransactionListItem({
     required this.id,
     required this.ts,
@@ -569,6 +581,7 @@ class TransactionListItem {
     required this.balance,
     required this.ui,
     this.reconciliation,
+    this.failureReason,
   });
 
   /// Same row with a new status (light status refresh); everything else kept.
@@ -586,6 +599,7 @@ class TransactionListItem {
       balance: balance,
       ui: ui,
       reconciliation: reconciliation,
+      failureReason: failureReason,
     );
   }
 
@@ -643,6 +657,7 @@ class TransactionListItem {
       balance: _parseBalance(m['balance'], currencyHint: cur),
       ui: uiMap.isEmpty ? null : TxUi.fromJson(uiMap),
       reconciliation: TxReconciliation.fromJsonOrNull(m['reconciliation']),
+      failureReason: _asCleanString(m['failure_reason']),
     );
   }
 }

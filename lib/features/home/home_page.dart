@@ -31,6 +31,12 @@ import '../../data/models/transaction_history.dart';
 import 'package:intl/intl.dart';
 import '../../utils/money_format.dart';
 import '../../widgets/status_pill.dart';
+import '../../widgets/count_up_text.dart';
+import '../../widgets/empty_state.dart';
+import '../../widgets/skeleton.dart';
+import '../../state/favorite_brands_provider.dart';
+import '../../state/purchase_prefill_provider.dart';
+import '../../utils/media_url.dart' as media;
 
 // Device-local list of recently opened brand groups (V2 "Recent" row).
 const _kRecentDetails = 'home.recent_details';
@@ -86,8 +92,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     _recentIds = ids;
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList(
-          _kRecentDetails, ids.map((i) => '$i').toList());
+      await prefs.setStringList(_kRecentDetails, ids.map((i) => '$i').toList());
     } catch (_) {}
   }
 
@@ -211,8 +216,8 @@ class _HomePageState extends ConsumerState<HomePage> {
 
     final async = ref.watch(groupsProvider);
     final productsAsync = ref.watch(productsWithoutGroupsProvider);
-    final v2 = ref.watch(sessionProvider.select((s) => s.appDesign)) ==
-        AppDesign.v2;
+    final v2 =
+        ref.watch(sessionProvider.select((s) => s.appDesign)) == AppDesign.v2;
 
     final page = ScrollConfiguration(
         // Keep horizontal section rows clean while forcing a visible vertical
@@ -229,51 +234,60 @@ class _HomePageState extends ConsumerState<HomePage> {
                     name: ref.watch(sessionProvider.select((s) => s.username))),
               if (v2) const _V2BalanceCard(),
               // ===== Search row (visual only for now) =====
-              if (v2) _v2Search() else Padding(
-                padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: HistoryTextField(
-                        historyKey: 'home.product_search',
-                        controller: _qCtl,
-                        style: const TextStyle(fontSize: 13),
-                        decoration: const InputDecoration(
-                          hintText: 'Search products…',
-                          isDense: true,
-                          contentPadding: EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 10),
-                          prefixIcon: Icon(Icons.search),
+              if (v2)
+                _v2Search()
+              else
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: HistoryTextField(
+                          historyKey: 'home.product_search',
+                          controller: _qCtl,
+                          style: const TextStyle(fontSize: 13),
+                          decoration: const InputDecoration(
+                            hintText: 'Search products…',
+                            isDense: true,
+                            contentPadding: EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 10),
+                            prefixIcon: Icon(Icons.search),
+                          ),
+                          onChanged: (_) => setState(() {}),
                         ),
-                        onChanged: (_) => setState(() {}),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Focus(
-                      canRequestFocus: false,
-                      descendantsAreFocusable: false,
-                      child: FilledButton(
-                        onPressed: _qCtl.text.isEmpty
-                            ? null
-                            : () {
-                                _qCtl.clear();
-                                FocusScope.of(context).unfocus();
-                              },
-                        style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 10),
-                          textStyle: const TextStyle(fontSize: 13),
+                      const SizedBox(width: 10),
+                      Focus(
+                        canRequestFocus: false,
+                        descendantsAreFocusable: false,
+                        child: FilledButton(
+                          onPressed: _qCtl.text.isEmpty
+                              ? null
+                              : () {
+                                  _qCtl.clear();
+                                  FocusScope.of(context).unfocus();
+                                },
+                          style: FilledButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 10),
+                            textStyle: const TextStyle(fontSize: 13),
+                          ),
+                          child: const Text('Clear'),
                         ),
-                        child: const Text('Clear'),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
 
               // ===== Sections =====
               async.when(
-                loading: () => const _Skeleton(),
+                loading: () => v2
+                    ? const Padding(
+                        padding: EdgeInsets.fromLTRB(12, 8, 12, 0),
+                        child: SkeletonGrid(
+                            count: 10, tileWidth: 100, tileHeight: 102),
+                      )
+                    : const _Skeleton(),
                 error: (e, _) => Padding(
                   padding: const EdgeInsets.all(12),
                   child: Text(
@@ -284,6 +298,18 @@ class _HomePageState extends ConsumerState<HomePage> {
                 ),
                 data: (sections) {
                   if (sections.isEmpty) {
+                    if (v2) {
+                      return EmptyState(
+                        icon: Icons.storefront_outlined,
+                        title: 'Nothing to show yet',
+                        message: 'The catalogue is empty or still loading.',
+                        actionLabel: 'Refresh',
+                        actionIcon: Icons.refresh,
+                        onAction: () => ref
+                            .read(groupsProvider.notifier)
+                            .refresh(force: true),
+                      );
+                    }
                     return const Padding(
                       padding: EdgeInsets.only(top: 24),
                       child: Center(child: Text('No sections available.')),
@@ -299,7 +325,21 @@ class _HomePageState extends ConsumerState<HomePage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Center(child: Text('No matches.')),
+                          if (v2)
+                            EmptyState(
+                              compact: true,
+                              icon: Icons.search_off_rounded,
+                              title: 'No matches for "$q"',
+                              message: 'Try another word, or a brand name.',
+                              actionLabel: 'Clear search',
+                              actionIcon: Icons.close,
+                              onAction: () {
+                                _qCtl.clear();
+                                FocusScope.of(context).unfocus();
+                              },
+                            )
+                          else
+                            const Center(child: Text('No matches.')),
                           if (q.length >= 3)
                             _ProductsWithoutGroupsSection(
                               query: q,
@@ -527,7 +567,8 @@ class _HomePageState extends ConsumerState<HomePage> {
       for (final s in all)
         for (final d in s.details) d.id: d,
     };
-    final recent = _recentIds.map((i) => byId[i]).whereType<HomeDetail>().toList();
+    final recent =
+        _recentIds.map((i) => byId[i]).whereType<HomeDetail>().toList();
     final showRecent = q.isEmpty && _v2Category == null && recent.isNotEmpty;
 
     return Column(
@@ -549,12 +590,13 @@ class _HomePageState extends ConsumerState<HomePage> {
                 _V2Chip(
                   label: s.name,
                   selected: _v2Category == s.id,
-                  onTap: () => setState(() =>
-                      _v2Category = _v2Category == s.id ? null : s.id),
+                  onTap: () => setState(
+                      () => _v2Category = _v2Category == s.id ? null : s.id),
                 ),
             ],
           ),
         ),
+        if (q.isEmpty && _v2Category == null) const _V2StarredRow(),
         if (showRecent) ...[
           const _V2SectionHeader(title: 'Recent'),
           SizedBox(
@@ -577,9 +619,14 @@ class _HomePageState extends ConsumerState<HomePage> {
           ),
         ],
         if (shown.isEmpty)
-          const Padding(
-            padding: EdgeInsets.only(top: 24),
-            child: Center(child: Text('No matches.')),
+          EmptyState(
+            compact: true,
+            icon: Icons.search_off_rounded,
+            title: 'No matches',
+            message: 'Nothing in this category matches your search.',
+            actionLabel: 'Show all',
+            actionIcon: Icons.apps_rounded,
+            onAction: () => setState(() => _v2Category = null),
           ),
         for (final sec in shown) ...[
           _V2SectionHeader(
@@ -587,7 +634,9 @@ class _HomePageState extends ConsumerState<HomePage> {
             // A single chosen category always shows as a full grid.
             action: _v2Category != null
                 ? null
-                : (_expandedSections.contains(sec.id) ? 'Show less' : 'See all'),
+                : (_expandedSections.contains(sec.id)
+                    ? 'Show less'
+                    : 'See all'),
             onAction: () => _toggleSection(sec.id),
           ),
           if (_v2Category != null || _expandedSections.contains(sec.id))
@@ -1000,7 +1049,8 @@ class _V2GreetingState extends State<_V2Greeting> {
   Widget build(BuildContext context) {
     final name = widget.name;
     final h = DateTime.now().hour;
-    final part = h < 12 ? 'Good morning' : (h < 18 ? 'Good afternoon' : 'Good evening');
+    final part =
+        h < 12 ? 'Good morning' : (h < 18 ? 'Good afternoon' : 'Good evening');
     final n = name.trim();
     final style = Theme.of(context).textTheme.titleMedium?.copyWith(
           fontWeight: FontWeight.w700,
@@ -1058,8 +1108,8 @@ class _V2SectionHeader extends StatelessWidget {
               onPressed: onAction,
               style: TextButton.styleFrom(
                 visualDensity: VisualDensity.compact,
-                textStyle: const TextStyle(
-                    fontSize: 13, fontWeight: FontWeight.w600),
+                textStyle:
+                    const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
               ),
               child: Text(action!),
             ),
@@ -1092,9 +1142,8 @@ class _V2Chip extends StatelessWidget {
           color: selected ? cs.primary : cs.onSurface,
         ),
         side: BorderSide(
-          color: selected
-              ? cs.primary.withValues(alpha: .30)
-              : Colors.transparent,
+          color:
+              selected ? cs.primary.withValues(alpha: .30) : Colors.transparent,
         ),
       ),
     );
@@ -1109,12 +1158,16 @@ class _V2Tile extends StatelessWidget {
 
   /// Fixed 92 in the sideways rows; the grid passes its computed width.
   final double width;
+
+  /// Small corner mark (e.g. the star on starred brands).
+  final IconData? badge;
   const _V2Tile({
     super.key,
     required this.title,
     required this.imageUrl,
     required this.onTap,
     this.width = 92,
+    this.badge,
   });
 
   @override
@@ -1137,47 +1190,133 @@ class _V2Tile extends StatelessWidget {
           child: SizedBox(
             width: width,
             height: 102,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
-              child: Column(
-                children: [
-                  Container(
-                    width: 50,
-                    height: 50,
-                    decoration: BoxDecoration(
-                      color: ac.softSurface,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: CachedNetworkImage(
-                      imageUrl: imageUrl,
-                      cacheManager: AppCacheManager.images,
-                      fit: BoxFit.contain,
-                      fadeInDuration: Duration.zero,
-                      fadeOutDuration: Duration.zero,
-                      placeholder: (context, _) => const SizedBox.shrink(),
-                      errorWidget: (context, _, __) => Icon(
-                        Icons.image_not_supported_outlined,
-                        color: ac.muted,
-                      ),
-                    ),
+            child: Stack(
+              children: [
+                if (badge != null)
+                  Positioned(
+                    top: 6,
+                    right: 6,
+                    child:
+                        Icon(badge, size: 15, color: const Color(0xFFF2B53A)),
                   ),
-                  const Spacer(),
-                  Text(
-                    title,
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          fontWeight: FontWeight.w600,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 50,
+                        height: 50,
+                        decoration: BoxDecoration(
+                          color: ac.softSurface,
+                          borderRadius: BorderRadius.circular(12),
                         ),
+                        clipBehavior: Clip.antiAlias,
+                        child: CachedNetworkImage(
+                          imageUrl: imageUrl,
+                          cacheManager: AppCacheManager.images,
+                          fit: BoxFit.contain,
+                          fadeInDuration: Duration.zero,
+                          fadeOutDuration: Duration.zero,
+                          placeholder: (context, _) => const SizedBox.shrink(),
+                          errorWidget: (context, _, __) => Icon(
+                            Icons.image_not_supported_outlined,
+                            color: ac.muted,
+                          ),
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        title,
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// V2 Home: brands the user starred (on the brand page), one tap to their
+/// brand page with the brand listed first. Long-press to unstar.
+class _V2StarredRow extends ConsumerWidget {
+  const _V2StarredRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final favs = ref.watch(favoriteBrandsProvider);
+    final items = favs.items.where((f) => f.canOpen).toList();
+    if (!favs.supported || items.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _V2SectionHeader(title: 'Starred'),
+        SizedBox(
+          height: 112,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            children: [
+              for (final f in items)
+                Padding(
+                  padding: const EdgeInsets.only(right: 10),
+                  child: Opacity(
+                    opacity: f.available ? 1 : .5,
+                    child: GestureDetector(
+                      onLongPress: () async {
+                        final ok = await showDialog<bool>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: const Text('Remove star?'),
+                            content: Text(f.label),
+                            actions: [
+                              TextButton(
+                                  onPressed: () => Navigator.pop(ctx, false),
+                                  child: const Text('Cancel')),
+                              FilledButton(
+                                  onPressed: () => Navigator.pop(ctx, true),
+                                  child: const Text('Remove')),
+                            ],
+                          ),
+                        );
+                        if (ok == true) {
+                          try {
+                            await ref
+                                .read(favoriteBrandsProvider.notifier)
+                                .toggle(f.brandId);
+                          } catch (_) {}
+                        }
+                      },
+                      child: _V2Tile(
+                        title: f.label,
+                        imageUrl: media.mediaUrl(f.avatar),
+                        badge: Icons.star_rounded,
+                        onTap: () {
+                          ref.read(purchasePrefillProvider.notifier).state =
+                              null;
+                          context.go(brandPageLink(
+                            groupDetailId: f.groupDetailId!,
+                            groupSubdetailId: f.groupSubdetailId,
+                            brandId: f.brandId,
+                          ));
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1247,7 +1386,9 @@ class _V2BalanceCardState extends ConsumerState<_V2BalanceCard>
   Widget build(BuildContext context) {
     // valueOrNull: a failed balance load (offline, server error) must not
     // throw out of build and blank Home; the card then shows "—".
-    final bal = ref.watch(currentBalanceProvider).valueOrNull;
+    final balAsync = ref.watch(currentBalanceProvider);
+    final bal = balAsync.valueOrNull;
+    final lowLimits = ref.watch(sessionProvider.select((s) => s.lowBalance));
     final active = ref.read(currentBalanceProvider.notifier).activeCurrency;
     final t = ref.watch(todaySummaryProvider);
     final hideProfit =
@@ -1260,8 +1401,9 @@ class _V2BalanceCardState extends ConsumerState<_V2BalanceCard>
         '$cur ${MoneyFormat.format(v, currencyCode: cur)}';
 
     final items = bal?.items ?? const [];
-    final item = items.where((i) => i.currency.toUpperCase() == active).firstOrNull ??
-        items.firstOrNull;
+    final item =
+        items.where((i) => i.currency.toUpperCase() == active).firstOrNull ??
+            items.firstOrNull;
 
     // "Today: 88 sales" then one line per currency, so it never wraps
     // mid-amount on a phone. Profit follows its amount without repeating
@@ -1276,13 +1418,15 @@ class _V2BalanceCardState extends ConsumerState<_V2BalanceCard>
         // Admins see their own margin (A Profit); dealers their D Profit.
         final p = c.adminProfit ?? (hideProfit ? null : c.profit);
         if (p != null) {
-          line += ' · profit ${MoneyFormat.format(p, currencyCode: c.currency)}';
+          line +=
+              ' · profit ${MoneyFormat.format(p, currencyCode: c.currency)}';
         }
         todayLines.add(line);
       }
     }
 
-    Widget action(String label, IconData icon, String route) => OutlinedButton.icon(
+    Widget action(String label, IconData icon, String route) =>
+        OutlinedButton.icon(
           onPressed: () => context.go(route),
           icon: Icon(icon, size: 16),
           label: Text(label),
@@ -1315,11 +1459,56 @@ class _V2BalanceCardState extends ConsumerState<_V2BalanceCard>
                     Text('Available balance',
                         style: text.bodySmall?.copyWith(color: ac.muted)),
                     const SizedBox(height: 2),
-                    Text(
-                      item == null ? '—' : money(item.balance, item.currency),
-                      style: text.headlineSmall
-                          ?.copyWith(fontWeight: FontWeight.w800),
-                    ),
+                    if (item == null && balAsync.isLoading)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 6),
+                        child: SkeletonPulse(
+                            child: SkeletonBox(width: 180, height: 22)),
+                      )
+                    else if (item == null)
+                      Text('—',
+                          style: text.headlineSmall
+                              ?.copyWith(fontWeight: FontWeight.w800))
+                    else
+                      // Counts to the new figure after a purchase or top-up.
+                      CountUpText(
+                        key: ValueKey(item.currency),
+                        value: item.balance.toDouble(),
+                        animateFirst: false,
+                        format: (v) => money(v, item.currency),
+                        style: text.headlineSmall
+                            ?.copyWith(fontWeight: FontWeight.w800),
+                      ),
+                    if (item != null &&
+                        lowLimits[item.currency.toUpperCase()] != null &&
+                        item.balance < lowLimits[item.currency.toUpperCase()]!)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: ac.pendingBg,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.warning_amber_rounded,
+                                  size: 15, color: ac.pending),
+                              const SizedBox(width: 5),
+                              Flexible(
+                                child: Text(
+                                  'Low balance · below ${money(lowLimits[item.currency.toUpperCase()]!, item.currency)}',
+                                  style: text.bodySmall?.copyWith(
+                                      color: ac.pending,
+                                      fontWeight: FontWeight.w600),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     if (item?.balanceDue != null && item!.balanceDue! > 0)
                       Text(
                         'Due ${money(item.balanceDue!, item.currency)}',
@@ -1449,7 +1638,8 @@ class _V2LiveFeedState extends ConsumerState<_V2LiveFeed>
                               ?.copyWith(fontWeight: FontWeight.w700),
                         ),
                       const SizedBox(height: 3),
-                      StatusPill(status: e.status, color: statusColor(e.status)),
+                      StatusPill(
+                          status: e.status, color: statusColor(e.status)),
                     ],
                   ),
                 ],
@@ -1472,8 +1662,8 @@ class _V2LiveFeedState extends ConsumerState<_V2LiveFeed>
             children: [
               Expanded(
                 child: Text('Live activity',
-                    style: text.titleSmall
-                        ?.copyWith(fontWeight: FontWeight.w700)),
+                    style:
+                        text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
               ),
               Container(
                 width: 7,
@@ -1489,15 +1679,13 @@ class _V2LiveFeedState extends ConsumerState<_V2LiveFeed>
           ),
           const SizedBox(height: 12),
           if (items == null)
-            const Padding(
-              padding: EdgeInsets.only(top: 12),
-              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-            )
+            const SkeletonList(rows: 5, padding: EdgeInsets.zero)
           else if (items.isEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text('No orders in the last 7 days.',
-                  style: text.bodySmall?.copyWith(color: ac.muted)),
+            const EmptyState(
+              compact: true,
+              icon: Icons.receipt_long_outlined,
+              title: 'No orders yet',
+              message: 'Orders from the last 7 days show here live.',
             )
           else
             for (final e in items) row(e),
