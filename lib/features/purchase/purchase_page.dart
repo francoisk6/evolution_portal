@@ -17,6 +17,8 @@ import '../../state/online_purchase_criteria_provider.dart';
 import '../../state/nav_history_provider.dart';
 import '../../state/page_refresh_provider.dart';
 import '../../state/session_provider.dart';
+import '../../state/purchase_prefill_provider.dart';
+import '../../state/saved_numbers_provider.dart';
 import '../../state/online_flow_state_provider.dart';
 import '../../utils/contact_phone_picker.dart';
 import '../../utils/money_format.dart';
@@ -26,6 +28,8 @@ import '../../widgets/error_message.dart';
 import '../../widgets/grid_scroll_container.dart';
 import '../../widgets/page_nav.dart';
 import '../../widgets/history_text_field.dart';
+import '../../widgets/skeleton.dart';
+import '../../widgets/save_number_dialog.dart';
 import '../../utils/notify.dart';
 import '../../app/app_theme.dart';
 
@@ -1033,6 +1037,25 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
     }
 
     _pendingParamValues = null;
+    _applyPrefill(data);
+  }
+
+  /// "Buy again" / starred brand opened with a number: put it into the first
+  /// input (and the name) once, only where the user has typed nothing.
+  void _applyPrefill(OnlinePurchaseOrderData data) {
+    final prefill = ref.read(purchasePrefillProvider);
+    final sel = ref.read(onlineBrandSelectionProvider);
+    if (prefill == null || sel == null) return;
+    // Consumed either way: a prefill never follows the user to another brand.
+    ref.read(purchasePrefillProvider.notifier).state = null;
+    if (prefill.brandId != sel.brandId) return;
+    if (data.params.isNotEmpty && prefill.number.isNotEmpty) {
+      final ctl = _paramCtrls[data.params.first];
+      if (ctl != null && ctl.text.trim().isEmpty) ctl.text = prefill.number;
+    }
+    if (prefill.name.isNotEmpty && _fullNameCtl.text.trim().isEmpty) {
+      _fullNameCtl.text = prefill.name;
+    }
   }
 
   Future<void> _loadOrder({int? quantityOverride}) async {
@@ -1323,14 +1346,31 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
 
       if (!mounted) return;
 
-      await _showPurchaseSubmittedDialog(
-        resp: resp,
-        currency: currency,
-        data: data,
-        goHomeAfterSuccess: goHomeAfterSuccess,
-      );
+      final next = AppColors.of(context).isV2
+          ? await _showV2PurchaseResult(
+              resp: resp,
+              currency: currency,
+              data: data,
+              params: params,
+            )
+          : await _showPurchaseSubmittedDialog(
+              resp: resp,
+              currency: currency,
+              data: data,
+              goHomeAfterSuccess: goHomeAfterSuccess,
+            );
 
       if (!mounted) return;
+      if (next == _AfterPurchase.again) {
+        // Same brand again: a fresh order key (the last one is spent), the PIN
+        // asked again, fresh prices; the typed number and name stay so the
+        // user can change or keep them.
+        setState(() => _orderUuid = _uuidV4());
+        _pinCtl.clear();
+        _persistPurchaseFlow();
+        _loadOrder();
+        return;
+      }
       if (goHomeAfterSuccess) {
         // Clear transient state so returning to Brands starts clean.
         ref.read(onlineFlowProvider.notifier).resetAll();
@@ -1403,7 +1443,7 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
     return merged;
   }
 
-  Future<void> _showPurchaseSubmittedDialog({
+  Future<_AfterPurchase?> _showPurchaseSubmittedDialog({
     required OnlinePurchasePostResponse resp,
     required String currency,
     required OnlinePurchaseOrderData data,
@@ -1676,6 +1716,296 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
                   ),
                 ],
               ),
+            ),
+          ),
+        );
+      },
+    );
+    return null;
+  }
+
+  /// V2 result screen after a purchase: a big status mark, the amount, the
+  /// receiver and order number, the voucher/PIN note with Copy, Share and
+  /// Print, "Save number", and two clear next steps: Buy again (same brand,
+  /// stays here) or Done (Home). Processing orders keep updating on their
+  /// own through the pending-orders tracker.
+  Future<_AfterPurchase?> _showV2PurchaseResult({
+    required OnlinePurchasePostResponse resp,
+    required String currency,
+    required OnlinePurchaseOrderData data,
+    required Map<String, String> params,
+  }) async {
+    final tx = resp.transaction;
+    final brandName =
+        data.brand.cleanName.isNotEmpty ? data.brand.cleanName : data.brand.name;
+    final clientName = _fullNameCtl.text.trim();
+    final number = (tx?.clientnumber.trim().isNotEmpty == true)
+        ? tx!.clientnumber.trim()
+        : (params.values.isNotEmpty ? params.values.first.trim() : '');
+    final clientLabel = clientName.isNotEmpty && number.isNotEmpty
+        ? '$clientName ($number)'
+        : (clientName.isNotEmpty ? clientName : number);
+    final noteForDisplay = tx == null
+        ? const <String, dynamic>{}
+        : ensureNoteFields(
+            _purchaseNoteForDisplay(tx: tx, data: data),
+            status: tx.status,
+            client: clientLabel,
+            brand: brandName,
+          );
+    final noteText = prettyNote(noteForDisplay);
+    final status = tx?.status ?? '';
+    final ok = isSuccessStatus(status);
+    final processing = tx == null || isInProgressStatus(status);
+    final cur = (tx?.currency.isNotEmpty == true) ? tx!.currency : currency;
+
+    return showDialog<_AfterPurchase>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) {
+        final ac = AppColors.of(ctx);
+        final cs = Theme.of(ctx).colorScheme;
+        final text = Theme.of(ctx).textTheme;
+        final color = ok ? ac.success : (processing ? ac.pending : ac.failed);
+        final icon = ok
+            ? Icons.check_rounded
+            : (processing ? Icons.schedule_rounded : Icons.close_rounded);
+        final title = ok
+            ? 'Order completed'
+            : (processing ? 'Order placed' : 'Order not completed');
+        final mq = MediaQuery.of(ctx);
+
+        Widget info(String k, String v) => Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 92,
+                    child: Text(k,
+                        style: text.bodySmall?.copyWith(color: ac.muted)),
+                  ),
+                  Expanded(
+                    child: SelectableText(v,
+                        style: text.bodyMedium
+                            ?.copyWith(fontWeight: FontWeight.w600)),
+                  ),
+                ],
+              ),
+            );
+
+        void toast(String m) => ScaffoldMessenger.maybeOf(ctx)
+            ?.showSnackBar(SnackBar(content: Text(m)));
+
+        return Dialog(
+          insetPadding: EdgeInsets.symmetric(
+            horizontal: mq.size.width < 600 ? 12 : 28,
+            vertical: mq.size.height < 700 ? 12 : 24,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: 520,
+              maxHeight: mq.size.height * .92,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(22, 24, 22, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Center(
+                          child: TweenAnimationBuilder<double>(
+                            tween: Tween(begin: .6, end: 1),
+                            duration: const Duration(milliseconds: 380),
+                            curve: Curves.easeOutBack,
+                            builder: (_, v, child) =>
+                                Transform.scale(scale: v, child: child),
+                            child: Container(
+                              width: 64,
+                              height: 64,
+                              decoration: BoxDecoration(
+                                color: color.withValues(alpha: .14),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(icon, color: color, size: 34),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(title,
+                            textAlign: TextAlign.center,
+                            style: text.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w800)),
+                        if (resp.message.trim().isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(resp.message.trim(),
+                              textAlign: TextAlign.center,
+                              style: text.bodySmall?.copyWith(color: ac.muted)),
+                        ],
+                        if (processing) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            'Its status updates here and in Activity by itself.',
+                            textAlign: TextAlign.center,
+                            style: text.bodySmall?.copyWith(color: ac.muted),
+                          ),
+                        ],
+                        if (tx != null) ...[
+                          const SizedBox(height: 14),
+                          Text(
+                            '$cur ${_fmt(tx.customerPrice, cur)}',
+                            textAlign: TextAlign.center,
+                            style: text.headlineSmall
+                                ?.copyWith(fontWeight: FontWeight.w800),
+                          ),
+                        ],
+                        const SizedBox(height: 14),
+                        Container(
+                          padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                          decoration: BoxDecoration(
+                            color: ac.softSurface,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Column(
+                            children: [
+                              info('Brand', brandName),
+                              if (number.isNotEmpty) info('Number', clientLabel),
+                              if (tx != null) info('Order', '#${tx.id}'),
+                              if (status.isNotEmpty) info('Status', status),
+                            ],
+                          ),
+                        ),
+                        if (noteForDisplay.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          Container(
+                            padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+                            decoration: BoxDecoration(
+                              border: Border.all(color: ac.border),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: buildPrettyNoteWidget(
+                                    noteForDisplay,
+                                    baseStyle: const TextStyle(
+                                        fontSize: 12.5, height: 1.3),
+                                    keyStyle: TextStyle(
+                                      fontSize: 12.5,
+                                      height: 1.3,
+                                      fontWeight: FontWeight.w800,
+                                      color: cs.onSurface,
+                                    ),
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Copy',
+                                  icon: const Icon(Icons.copy_rounded, size: 20),
+                                  onPressed: () async {
+                                    await Clipboard.setData(
+                                        ClipboardData(text: noteText));
+                                    toast('Copied');
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 8),
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 4,
+                          children: [
+                            if (noteText.isNotEmpty)
+                              TextButton.icon(
+                                onPressed: () async {
+                                  final shared = await shareText(noteText,
+                                      title: tx == null
+                                          ? 'Purchase'
+                                          : 'Transaction #${tx.id}');
+                                  if (!shared) {
+                                    await Clipboard.setData(
+                                        ClipboardData(text: noteText));
+                                    toast('Copied (share not available)');
+                                  }
+                                },
+                                icon: const Icon(Icons.share_outlined, size: 18),
+                                label: const Text('Share'),
+                              ),
+                            if (noteText.isNotEmpty)
+                              TextButton.icon(
+                                onPressed: () async {
+                                  final printed = await printText(
+                                      tx == null
+                                          ? 'Purchase'
+                                          : 'Transaction #${tx.id}',
+                                      noteText);
+                                  if (!printed) {
+                                    toast('Print is not available here');
+                                  }
+                                },
+                                icon: const Icon(Icons.print_outlined, size: 18),
+                                label: const Text('Print'),
+                              ),
+                            if (number.isNotEmpty &&
+                                ref.read(savedNumbersProvider).supported)
+                              Consumer(builder: (cctx, cref, _) {
+                                final saved =
+                                    cref.watch(savedNumbersProvider).find(number);
+                                return TextButton.icon(
+                                  onPressed: () => showSaveNumberDialog(
+                                      cctx, cref,
+                                      number: number, name: clientName),
+                                  icon: Icon(
+                                      saved == null
+                                          ? Icons.bookmark_add_outlined
+                                          : Icons.bookmark_rounded,
+                                      size: 18),
+                                  label: Text(saved == null
+                                      ? 'Save number'
+                                      : 'Saved as ${saved.name.isEmpty ? number : saved.name}'),
+                                );
+                              }),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 6, 22, 18),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () =>
+                              Navigator.pop(ctx, _AfterPurchase.again),
+                          icon: const Icon(Icons.replay_rounded, size: 18),
+                          label: const Text('Buy again'),
+                          style: OutlinedButton.styleFrom(
+                              minimumSize: const Size.fromHeight(46)),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: () =>
+                              Navigator.pop(ctx, _AfterPurchase.done),
+                          style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(46)),
+                          child: const Text('Done'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         );
@@ -2092,6 +2422,16 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
           child: LayoutBuilder(
             builder: (context, c) {
               final isMobile = c.maxWidth < 720;
+              if (AppColors.of(context).isV2) {
+                return Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1020),
+                    child: _v2Body(data,
+                        isMobile: isMobile, purchaseDenied: purchaseDenied),
+                  ),
+                );
+              }
               final body = Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -2286,8 +2626,11 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
     final right = Align(
       alignment: Alignment.topRight,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 320),
-        child: _priceSummaryCard(data),
+        constraints: BoxConstraints(
+            maxWidth: AppColors.of(context).isV2 ? 360 : 320),
+        child: AppColors.of(context).isV2
+            ? _v2Summary(data)
+            : _priceSummaryCard(data),
       ),
     );
 
@@ -2309,6 +2652,275 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
         const SizedBox(width: 16),
         Flexible(flex: 3, child: right),
       ],
+    );
+  }
+
+  // ───────────────────────────── V2 layout ─────────────────────────────
+  // Same fields, checks and submit as V1; only the presentation differs.
+
+  bool get _canBuy =>
+      !_posting &&
+      !_loading &&
+      _order != null &&
+      !ref.read(sessionProvider).isAdmin &&
+      _validityPassed(_order!);
+
+  Widget _v2Body(OnlinePurchaseOrderData? data,
+      {required bool isMobile, required bool purchaseDenied}) {
+    final ac = AppColors.of(context);
+    final cs = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final pad = EdgeInsets.all(ac.gap(16));
+
+    if (data == null) {
+      if (_loading) {
+        return SkeletonPulse(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: const [
+                SkeletonBox(height: 76, radius: 20),
+                SizedBox(height: 12),
+                SkeletonBox(height: 46, radius: 12),
+                SizedBox(height: 10),
+                SkeletonBox(height: 46, radius: 12),
+                SizedBox(height: 10),
+                SkeletonBox(height: 46, radius: 12),
+                SizedBox(height: 16),
+                SkeletonBox(height: 120, radius: 20),
+              ],
+            ),
+          ),
+        );
+      }
+      if (_error != null) {
+        return Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            children: [
+              ErrorMessage(message: _error!),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: _loadOrder,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Try again'),
+              ),
+            ],
+          ),
+        );
+      }
+      return const Padding(
+        padding: EdgeInsets.only(top: 40),
+        child: Center(child: Text('No order data.')),
+      );
+    }
+
+    final brand = _brandLabel(data);
+    final sub = [data.brand.product, data.brand.sector]
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty && e.toLowerCase() != brand.toLowerCase())
+        .join(' · ');
+    final initials = brand.trim().isEmpty
+        ? '?'
+        : brand.trim().characters.first.toUpperCase();
+    final details = _accountDetailsBlock(data);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Thin bar while prices refresh (quantity change, currency switch)
+          // instead of blanking the form.
+          SizedBox(
+            height: 3,
+            child: _loading
+                ? const LinearProgressIndicator(minHeight: 3)
+                : const SizedBox.shrink(),
+          ),
+          const SizedBox(height: 6),
+          Container(
+            padding: pad,
+            decoration: BoxDecoration(
+              color: ac.softSurface,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: cs.primary.withValues(alpha: .16)),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: cs.surface,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Text(initials,
+                      style: text.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w800, color: cs.primary)),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(brand,
+                          style: text.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w800)),
+                      if (sub.isNotEmpty)
+                        Text(sub,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.bodySmall?.copyWith(color: ac.muted)),
+                      if (purchaseDenied)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            'View only — superusers and staff cannot buy.',
+                            style: text.bodySmall?.copyWith(
+                                color: ac.pending, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (details is! SizedBox) ...[details, const SizedBox(height: 12)],
+          Container(
+            padding: pad,
+            decoration: BoxDecoration(
+              color: cs.surface,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: ac.border),
+            ),
+            child: _buildPurchaseInputs(data, isMobile: isMobile),
+          ),
+          if (data.cvNoteJson.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(data.cvNoteJson.toString(),
+                style: text.bodySmall?.copyWith(color: ac.muted)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// V2 price summary: "You pay" in large type, your cost (eye toggle),
+  /// quantity, and one big Buy button doing exactly what the top Buy does.
+  Widget _v2Summary(OnlinePurchaseOrderData data) {
+    final ac = AppColors.of(context);
+    final cs = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final currency = data.currency.trim().toUpperCase();
+    final dealerText = _dealerTotalCtl.text.trim();
+    final customerText = _customerTotalCtl.text.trim();
+    final hasDealerPrice = dealerText.isNotEmpty &&
+        dealerText != '—' &&
+        ref.watch(sessionProvider).showDealerPrice;
+    final canBuy = _canBuy;
+    final needsValidate = !_validityPassed(data);
+
+    Widget line(String k, String v, {bool strong = false}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(k, style: text.bodySmall?.copyWith(color: ac.muted)),
+              ),
+              Text(v,
+                  style: (strong ? text.bodyMedium : text.bodySmall)?.copyWith(
+                      fontWeight: strong ? FontWeight.w800 : FontWeight.w600)),
+            ],
+          ),
+        );
+
+    return Container(
+      padding: EdgeInsets.all(ac.gap(16)),
+      decoration: BoxDecoration(
+        color: ac.softSurface,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text('You pay',
+                    style: text.bodySmall?.copyWith(color: ac.muted)),
+              ),
+              if (hasDealerPrice)
+                InkWell(
+                  borderRadius: BorderRadius.circular(99),
+                  onTap: () {
+                    setState(() => _showPriceDetails = !_showPriceDetails);
+                    _persistPurchaseFlow();
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Icon(
+                      _showPriceDetails
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                      size: 18,
+                      color: ac.muted,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              '${customerText.isEmpty ? '—' : customerText} $currency',
+              style: text.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w800, color: cs.primary),
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (_showPriceDetails && hasDealerPrice)
+            line('Your cost', '$dealerText $currency'),
+          if (_isCableVisionSlaveRefillBrand(data)) ...[
+            line('Entered qty',
+                _enteredQuantityFromInput(data)?.toString() ?? '—'),
+            line('Slave qty', _currentSlaveQuantity(data).toString()),
+            line('Effective qty', _effectiveQuantityCompactText(data),
+                strong: true),
+          ] else
+            line('Quantity', _quantity > 0 ? '$_quantity' : '—'),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed:
+                canBuy ? () => _submit(goHomeAfterSuccess: true) : null,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14)),
+            ),
+            icon: _posting
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.shopping_bag_outlined, size: 20),
+            label: Text(_posting ? 'Buying…' : 'Buy now'),
+          ),
+          if (needsValidate && !_posting)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text('Press Validate first.',
+                  textAlign: TextAlign.center,
+                  style: text.bodySmall?.copyWith(color: ac.pending)),
+            ),
+        ],
+      ),
     );
   }
 
@@ -2689,3 +3301,6 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
     );
   }
 }
+
+/// What the user chose on the purchase result screen.
+enum _AfterPurchase { again, done }
