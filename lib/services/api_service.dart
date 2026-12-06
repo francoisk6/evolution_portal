@@ -414,26 +414,29 @@ class ApiService {
     await _ensureTokenLoaded();
     final token = _token;
 
-    try {
-      if (token != null && token.isNotEmpty) {
-        final url = Uri.parse('${_authBase}logout/');
-        await http.post(
-          url,
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-            'Authorization': 'Token $token',
-          },
-        );
-      }
-    } catch (_) {
-      // Ignore network errors on logout
-    }
-
-    // Then wipe local session data
+    // Wipe the local session first, so logging out is instant even on a slow
+    // or dead network.
     await _saveToken(null);
     final p = await SharedPreferences.getInstance();
     await p.remove('user_json');
+
+    // Then revoke the token on the server with the captured value (best
+    // effort, not awaited, time-limited). It only ever names the OLD token,
+    // so a quick re-login cannot be affected.
+    if (token != null && token.isNotEmpty) {
+      final url = Uri.parse('${_authBase}logout/');
+      http
+          .post(
+            url,
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+              'Authorization': 'Token $token',
+            },
+          )
+          .timeout(const Duration(seconds: 8))
+          .then((_) {}, onError: (_) {});
+    }
   }
 
   /// POST /api/auth/change-password/  { old_password, new_password } → rotates token

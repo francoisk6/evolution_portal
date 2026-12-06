@@ -199,9 +199,13 @@ class LeftMenuDrawer extends ConsumerWidget {
                     leading: const Icon(Icons.logout),
                     title: const Text('Logout'),
                     onTap: () async {
+                      // Read the session BEFORE closing the drawer: once it is
+                      // gone, `ref` throws and the app stayed logged in (the
+                      // "press Logout twice" bug).
+                      final session = ref.read(sessionProvider);
                       Navigator.pop(context);
                       await AuthService.instance.logout();
-                      await ref.read(sessionProvider).logout();
+                      await session.logout();
                     },
                   ),
                   const Divider(),

@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -184,6 +185,7 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
     _pinCtl.addListener(_persistPurchaseFlow);
     _fullNameCtl.addListener(_persistPurchaseFlow);
     _quantityCtl.addListener(_persistPurchaseFlow);
+    _quantityCtl.addListener(_onFormFieldChanged);
     _pageScrollController.addListener(_persistPurchaseFlow);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1023,6 +1025,7 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
       final ctl = _paramCtrls.putIfAbsent(p, () => TextEditingController());
       if (!existed) {
         ctl.addListener(_persistPurchaseFlow);
+        ctl.addListener(_onFormFieldChanged);
       }
 
       final restored = _pendingParamValues?[p];
@@ -2403,6 +2406,7 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
         !_loading &&
         _order != null &&
         !purchaseDenied &&
+        _missingField(_order!) == null &&
         _validityPassed(_order!);
 
     // Prefer returning to the exact previous location (brands tab + query params)
@@ -2537,6 +2541,7 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
         final ctl = _paramCtrls.putIfAbsent(p, () {
           final c = TextEditingController();
           c.addListener(_persistPurchaseFlow);
+          c.addListener(_onFormFieldChanged);
           return c;
         });
         final validityField = data.validityCheck &&
@@ -2664,7 +2669,44 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
       !_loading &&
       _order != null &&
       !ref.read(sessionProvider).isAdmin &&
+      _missingField(_order!) == null &&
       _validityPassed(_order!);
+
+  /// First thing still needed before buying (a required field's label or
+  /// the quantity), or null when the form is complete. Same checks _submit
+  /// makes, so Buy stays disabled instead of failing with "Missing: ...".
+  String? _missingField(OnlinePurchaseOrderData data) {
+    for (final p in data.params) {
+      if ((_paramCtrls[p]?.text ?? '').trim().isEmpty) {
+        return _paramLabel(data, p);
+      }
+    }
+    if (!data.disableQuantity) {
+      final q = int.tryParse(_quantityCtl.text.trim());
+      if (q == null || q < 1) return 'Quantity';
+    }
+    return null;
+  }
+
+  // Redraw Buy only when the form flips between complete and incomplete,
+  // not on every keystroke.
+  bool? _formComplete;
+  void _onFormFieldChanged() {
+    // Some fields are filled in from code while building (_quantityWidget):
+    // setState there would throw, so wait for the frame to finish.
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _onFormFieldChanged());
+      return;
+    }
+    final data = _order;
+    if (data == null || !mounted) return;
+    final complete = _missingField(data) == null;
+    if (complete != _formComplete) {
+      setState(() => _formComplete = complete);
+    }
+  }
 
   Widget _v2Body(OnlinePurchaseOrderData? data,
       {required bool isMobile, required bool purchaseDenied}) {
@@ -2824,6 +2866,7 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
         dealerText != '—' &&
         ref.watch(sessionProvider).showDealerPrice;
     final canBuy = _canBuy;
+    final missing = _missingField(data);
     final needsValidate = !_validityPassed(data);
 
     Widget line(String k, String v, {bool strong = false}) => Padding(
@@ -2913,7 +2956,14 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
                 : const Icon(Icons.shopping_bag_outlined, size: 20),
             label: Text(_posting ? 'Buying…' : 'Buy now'),
           ),
-          if (needsValidate && !_posting)
+          if (missing != null && !_posting)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text('Fill in: $missing',
+                  textAlign: TextAlign.center,
+                  style: text.bodySmall?.copyWith(color: ac.muted)),
+            )
+          else if (needsValidate && !_posting)
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text('Press Validate first.',
