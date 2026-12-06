@@ -1344,6 +1344,14 @@ class _TransactionHistoryPageState
                 V2ChipOption('Failed',
                     selected: st.filters.statusGroup == 'failed',
                     onTap: () => _applyStatusGroup('failed')),
+                // Search from the app-wide search box: visible and removable.
+                if (st.filters.q?.trim().isNotEmpty ?? false)
+                  V2ChipOption('“${st.filters.q!.trim()}”  ✕',
+                      selected: true, onTap: () {
+                    final n = ref.read(transactionHistoryProvider.notifier);
+                    n.setFilters(st.filters.copyWith(q: null));
+                    n.refresh();
+                  }),
               ]),
               const SizedBox(height: 10),
             ],

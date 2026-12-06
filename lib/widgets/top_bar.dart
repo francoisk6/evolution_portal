@@ -8,6 +8,7 @@ import '../app/app_theme.dart';
 import '../state/session_provider.dart';
 import 'brand_logo.dart';
 import 'notification_bell.dart';
+import 'global_search.dart';
 
 class TopBar extends ConsumerWidget {
   const TopBar({super.key});
@@ -63,6 +64,11 @@ class TopBar extends ConsumerWidget {
         ),
       ),
       actions: [
+        IconButton(
+          tooltip: 'Search (Ctrl+K)',
+          icon: const Icon(Icons.search_rounded),
+          onPressed: () => showGlobalSearch(context),
+        ),
         if (session.appDesign == AppDesign.v2)
           IconButton(
             tooltip: Theme.of(context).brightness == Brightness.dark

@@ -12,6 +12,7 @@ import 'package:evolution_portal/widgets/page_nav.dart';
 import 'package:evolution_portal/widgets/page_action_bar.dart'
     show pageActions, PageAction; // listen only
 import 'package:evolution_portal/widgets/bottom_nav.dart';
+import 'package:evolution_portal/widgets/global_search.dart';
 import 'app_scroll_behavior.dart';
 import 'app_theme.dart';
 import '../data/models/catalog_update.dart';
@@ -572,6 +573,17 @@ class _AppScaffoldState extends ConsumerState<AppScaffold> {
   KeyEventResult _handleKeyEvent(KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
+    }
+
+    // Ctrl+K / Cmd+K: the app-wide search, from anywhere (even a text field).
+    final kb = HardwareKeyboard.instance;
+    if (event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.keyK &&
+        (kb.isControlPressed || kb.isMetaPressed) &&
+        ref.read(sessionProvider).loggedIn) {
+      final ctx = _scrollRootKey.currentContext ?? context;
+      showGlobalSearch(ctx);
+      return KeyEventResult.handled;
     }
 
     if (_isTextEditingActive()) {
