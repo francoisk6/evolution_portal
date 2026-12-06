@@ -14,9 +14,17 @@ import '../services/auth_service.dart';
 const _kAppDesign = 'app_design';
 const _kAppTheme = 'app_theme';
 
+// Device-only preferences (not on the account: they depend on the screen).
+const _kCompact = 'ui.compact';
+const _kLowBalance = 'ui.low_balance';
+const _kOrderAlerts = 'ui.order_alerts';
+
 class SessionState extends ChangeNotifier {
   AppDesign _appDesign = AppDesign.v2;
   ThemeMode _themeMode = ThemeMode.system;
+  bool _compact = false;
+  Map<String, double> _lowBalance = const {};
+  bool _orderAlerts = true;
   bool _ready = false;
   bool _loggedIn = false;
   String? _avatarUrl;
@@ -67,6 +75,54 @@ class SessionState extends ChangeNotifier {
   String get username => _username;
   AppDesign get appDesign => _appDesign;
   ThemeMode get themeMode => _themeMode;
+
+  /// V2 Compact spacing on this device.
+  bool get compact => _compact;
+
+  /// Low-balance warning limit per currency code (this device); absent = off.
+  Map<String, double> get lowBalance => _lowBalance;
+
+  /// Alert (system notification) when an order finishes while the app is in
+  /// the background. On by default.
+  bool get orderAlerts => _orderAlerts;
+
+  Future<void> setCompact(bool v) async {
+    if (_compact == v) return;
+    _compact = v;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_kCompact, v);
+    } catch (_) {}
+  }
+
+  /// [limit] null or <= 0 turns the warning off for [currency].
+  Future<void> setLowBalance(String currency, double? limit) async {
+    final code = currency.trim().toUpperCase();
+    if (code.isEmpty) return;
+    final next = Map<String, double>.of(_lowBalance);
+    if (limit == null || limit <= 0) {
+      next.remove(code);
+    } else {
+      next[code] = limit;
+    }
+    _lowBalance = next;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_kLowBalance, jsonEncode(next));
+    } catch (_) {}
+  }
+
+  Future<void> setOrderAlerts(bool v) async {
+    if (_orderAlerts == v) return;
+    _orderAlerts = v;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_kOrderAlerts, v);
+    } catch (_) {}
+  }
 
   SessionState() {
     _bootstrap();
@@ -159,6 +215,21 @@ class SessionState extends ChangeNotifier {
       _avatarUrl = prefs.getString('user_avatar_url');
       _appDesign = appDesignFromString(prefs.getString(_kAppDesign));
       _themeMode = themeModeFromString(prefs.getString(_kAppTheme));
+      _compact = prefs.getBool(_kCompact) ?? false;
+      _orderAlerts = prefs.getBool(_kOrderAlerts) ?? true;
+      try {
+        final raw = prefs.getString(_kLowBalance);
+        if (raw != null && raw.isNotEmpty) {
+          final m = jsonDecode(raw);
+          if (m is Map) {
+            _lowBalance = {
+              for (final e in m.entries)
+                if (double.tryParse('${e.value}') != null)
+                  '${e.key}'.toUpperCase(): double.parse('${e.value}'),
+            };
+          }
+        }
+      } catch (_) {}
 
       // Best-effort: load persisted user_json and extract profile flags.
       try {

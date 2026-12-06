@@ -13,20 +13,30 @@ class StatusPill extends StatelessWidget {
     final label = raw.isEmpty
         ? '—'
         : '${raw[0].toUpperCase()}${raw.substring(1).toLowerCase()}';
-    return Container(
+    // A live status change (Processing -> Done) fades and recolours
+    // instead of flipping.
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 450),
+      curve: Curves.easeOut,
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
       decoration: BoxDecoration(
         color: color.withValues(alpha: .14),
         borderRadius: BorderRadius.circular(999),
       ),
-      child: Text(
-        label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: color,
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 350),
+        transitionBuilder: (child, a) =>
+            FadeTransition(opacity: a, child: child),
+        child: Text(
+          label,
+          key: ValueKey(label),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            color: color,
+          ),
         ),
       ),
     );

@@ -163,6 +163,12 @@ class AppColors extends ThemeExtension<AppColors> {
   final AppDesign design;
   bool get isV2 => design == AppDesign.v2;
 
+  /// V2 "Compact" spacing (Profile, this device): tighter cards and lists.
+  final bool compact;
+
+  /// [comfortable] spacing, reduced when Compact is on.
+  double gap(double comfortable) => compact ? comfortable * 0.66 : comfortable;
+
   const AppColors({
     required this.softSurface,
     required this.border,
@@ -174,6 +180,7 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.failed,
     required this.failedBg,
     required this.design,
+    this.compact = false,
   });
 
   static AppColors of(BuildContext context) =>
@@ -191,6 +198,7 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? failed,
     Color? failedBg,
     AppDesign? design,
+    bool? compact,
   }) {
     return AppColors(
       softSurface: softSurface ?? this.softSurface,
@@ -203,6 +211,7 @@ class AppColors extends ThemeExtension<AppColors> {
       failed: failed ?? this.failed,
       failedBg: failedBg ?? this.failedBg,
       design: design ?? this.design,
+      compact: compact ?? this.compact,
     );
   }
 
@@ -221,6 +230,7 @@ class AppColors extends ThemeExtension<AppColors> {
       failed: l(failed, other.failed),
       failedBg: l(failedBg, other.failedBg),
       design: t < 0.5 ? design : other.design,
+      compact: t < 0.5 ? compact : other.compact,
     );
   }
 }
@@ -360,7 +370,10 @@ const _v2Dark = _Tokens(
 
 /// Theme for [design] in [brightness]. Used for both MaterialApp.theme and
 /// MaterialApp.darkTheme; ThemeMode (Light / Dark / System) picks between them.
-ThemeData buildAppTheme(AppDesign design, Brightness brightness) {
+///
+/// [compact] (V2 only) tightens spacing; V1 Classic ignores it.
+ThemeData buildAppTheme(AppDesign design, Brightness brightness,
+    {bool compact = false}) {
   final light = brightness == Brightness.light;
   switch (design) {
     case AppDesign.v1:
@@ -368,11 +381,11 @@ ThemeData buildAppTheme(AppDesign design, Brightness brightness) {
           ? buildV2LightTheme().copyWith(extensions: [_v1LightColors])
           : _buildTheme(_v1Dark);
     case AppDesign.v2:
-      return _buildTheme(light ? _v2Light : _v2Dark);
+      return _buildTheme(light ? _v2Light : _v2Dark, compact: compact);
   }
 }
 
-ThemeData _buildTheme(_Tokens t) {
+ThemeData _buildTheme(_Tokens t, {bool compact = false}) {
   final isMobile = _isMobilePlatform();
   final dark = t.brightness == Brightness.dark;
   final inputRadius = BorderRadius.circular(t.radius * 0.6);
@@ -501,6 +514,7 @@ ThemeData _buildTheme(_Tokens t) {
       crossAxisMargin: isMobile ? 0 : 2,
       mainAxisMargin: isMobile ? 0 : 2,
     ),
-    extensions: [t.colors],
+    visualDensity: compact ? VisualDensity.compact : null,
+    extensions: [t.colors.copyWith(compact: compact)],
   );
 }
