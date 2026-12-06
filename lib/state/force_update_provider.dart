@@ -77,6 +77,17 @@ String _composeInstalledVersion(PackageInfo info) {
 }
 
 String? _resolveStoreUrl(VersionInfo info, PackageInfo packageInfo) {
+  // Android: always send the user to the listing of the app that is actually
+  // installed. Each flavor has its own applicationId (com.evolution_portal,
+  // com.dmp_portal, ...), while a backend-provided URL can point at another
+  // flavor's listing (e.g. the DMP backend returning the portal's URL).
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    final packageName = packageInfo.packageName.trim();
+    if (packageName.isNotEmpty) {
+      return 'https://play.google.com/store/apps/details?id=$packageName';
+    }
+  }
+
   final backendPlatformUrl = switch (defaultTargetPlatform) {
     TargetPlatform.iOS => info.iosStoreUrl,
     TargetPlatform.android => info.androidStoreUrl,
@@ -98,13 +109,6 @@ String? _resolveStoreUrl(VersionInfo info, PackageInfo packageInfo) {
   ];
   for (final candidate in fallbacks) {
     if ((candidate ?? '').trim().isNotEmpty) return candidate!.trim();
-  }
-
-  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-    final packageName = packageInfo.packageName.trim();
-    if (packageName.isNotEmpty) {
-      return 'https://play.google.com/store/apps/details?id=$packageName';
-    }
   }
 
   return null;
