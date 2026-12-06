@@ -1861,6 +1861,70 @@ class ApiService {
     return _getJsonMap(url, auth: true);
   }
 
+  /// GET /api/account/transactions/daily/?days=N
+  ///
+  /// Completed sales per day for the Wallet chart: {from, to, days,
+  /// currencies: [{currency, count, days: [{date, count, customer_price,
+  /// d_profit?, a_profit?}]}]}. Throws on an older backend (chart hidden).
+  Future<Map<String, dynamic>> getTransactionsDaily({int days = 30}) async {
+    final url = Uri.parse('${AppEnv.base}account/transactions/daily/')
+        .replace(queryParameters: {'days': '$days'});
+    return _getJsonMap(url, auth: true);
+  }
+
+  // ───────────────── SAVED NUMBERS / STARRED BRANDS ─────────────────
+
+  /// GET /api/auth/saved-numbers/ -> {results: [{id, number, name}]}
+  Future<Map<String, dynamic>> getSavedNumbers() {
+    final url = Uri.parse('${AppEnv.authBase}saved-numbers/');
+    return _sendJsonMap(url, method: 'GET', auth: true);
+  }
+
+  /// Saves a number with a name; the same number again renames it.
+  Future<Map<String, dynamic>> postSavedNumber({
+    required String number,
+    required String name,
+  }) {
+    final url = Uri.parse('${AppEnv.authBase}saved-numbers/');
+    return _sendJsonMap(url,
+        method: 'POST', auth: true, body: {'number': number, 'name': name});
+  }
+
+  Future<Map<String, dynamic>> patchSavedNumber(
+    int id, {
+    String? number,
+    String? name,
+  }) {
+    final url = Uri.parse('${AppEnv.authBase}saved-numbers/$id/');
+    return _sendJsonMap(url, method: 'PATCH', auth: true, body: {
+      if (number != null) 'number': number,
+      if (name != null) 'name': name,
+    });
+  }
+
+  Future<Map<String, dynamic>> deleteSavedNumber(int id) {
+    final url = Uri.parse('${AppEnv.authBase}saved-numbers/$id/');
+    return _sendJsonMap(url, method: 'DELETE', auth: true);
+  }
+
+  /// GET /api/auth/favorite-brands/ -> {results: [{brand_id, label, name,
+  /// product_label, avatar, group_detail_id, group_subdetail_id, available}]}
+  Future<Map<String, dynamic>> getFavoriteBrands() {
+    final url = Uri.parse('${AppEnv.authBase}favorite-brands/');
+    return _sendJsonMap(url, method: 'GET', auth: true);
+  }
+
+  Future<Map<String, dynamic>> postFavoriteBrand(int brandId) {
+    final url = Uri.parse('${AppEnv.authBase}favorite-brands/');
+    return _sendJsonMap(url,
+        method: 'POST', auth: true, body: {'brand_id': brandId});
+  }
+
+  Future<Map<String, dynamic>> deleteFavoriteBrand(int brandId) {
+    final url = Uri.parse('${AppEnv.authBase}favorite-brands/$brandId/');
+    return _sendJsonMap(url, method: 'DELETE', auth: true);
+  }
+
   /// GET /api/account/transactions/<id>/
   Future<Map<String, dynamic>> getTransactionDetail({
     required int id,
