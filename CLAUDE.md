@@ -23,6 +23,17 @@ Examples:
 NEVER add a `Co-Authored-By:` trailer to a commit message. No exceptions.
 This applies to every commit, including ones authored by Claude.
 
+### Auto version bump on push ⚠️
+Before every `git push`, bump the version in `pubspec.yaml` (`version: MAJOR.MINOR.PATCH+BUILD`):
+- Increment PATCH by 1 and BUILD by 1 (e.g. `1.3.4+53` → `1.3.5+54`)
+- Bump MINOR/MAJOR only when the user says so (reset PATCH to 0, still +1 BUILD)
+- Commit it on its own as `chore: bump version to X.Y.Z+N`, then push
+- Skip the bump only if the commits being pushed already include a version bump
+
+Enforced for manual pushes by `.githooks/pre-push` (enable once per clone: `git config core.hooksPath .githooks`).
+If no bump is in the pushed commits, the hook bumps + commits, then aborts the push — run `git push` again.
+Bypass: `SKIP_VERSION_BUMP=1 git push`.
+
 ## Code Response Format
 Every code change must be labeled:
 - `[PATCH]` — partial edit to an existing file
