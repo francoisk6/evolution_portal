@@ -17,6 +17,9 @@ import 'package:evolution_portal/utils/note_pretty.dart';
 import 'package:evolution_portal/utils/notify.dart';
 import '../../app/app_theme.dart';
 import '../../widgets/status_pill.dart';
+import '../../widgets/sales_chart.dart';
+import '../../widgets/empty_state.dart';
+import '../../widgets/skeleton.dart';
 import '../../widgets/v2_chips.dart';
 import '../../widgets/gutter_scrollbar.dart';
 import 'package:evolution_portal/widgets/page_action_bar.dart'
@@ -1566,6 +1569,7 @@ class _BalanceHistoryPageState extends ConsumerState<BalanceHistoryPage> {
                     selected: false, onTap: _openFilters),
               ]),
               const SizedBox(height: 10),
+              const SalesTrendCard(),
             ],
             if (!v2 && isCompact && isPortrait) ...[
               _BalanceFiltersSummary(
@@ -1794,10 +1798,20 @@ class _BalanceCardsList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final v2 = AppColors.of(context).isV2;
     if (state.loading && state.items.isEmpty) {
+      if (v2) return const SkeletonList(rows: 5, padding: EdgeInsets.zero);
       return const Center(child: CircularProgressIndicator());
     }
     if (state.items.isEmpty) {
+      if (v2) {
+        return const EmptyState(
+          icon: Icons.account_balance_wallet_outlined,
+          title: 'No wallet entries here',
+          message: 'Top-ups and payments for this period show here. '
+              'Try another period or filter.',
+        );
+      }
       return const Center(child: Text('No balance entries.'));
     }
 
@@ -2204,10 +2218,20 @@ class _BalanceGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final v2 = AppColors.of(context).isV2;
     if (state.loading && state.items.isEmpty) {
+      if (v2) return const SkeletonList(rows: 5, padding: EdgeInsets.zero);
       return const Center(child: CircularProgressIndicator());
     }
     if (state.items.isEmpty) {
+      if (v2) {
+        return const EmptyState(
+          icon: Icons.account_balance_wallet_outlined,
+          title: 'No wallet entries here',
+          message: 'Top-ups and payments for this period show here. '
+              'Try another period or filter.',
+        );
+      }
       return const Center(child: Text('No balance entries.'));
     }
 
