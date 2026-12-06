@@ -10,7 +10,7 @@ import 'package:evolution_portal/widgets/currency_card_strip.dart';
 import 'package:evolution_portal/widgets/page_background.dart';
 import 'package:evolution_portal/widgets/page_nav.dart';
 import 'package:evolution_portal/widgets/page_action_bar.dart'
-    show pageActions, PageAction; // listen only
+    show pageActions, pageTopActions, PageAction; // listen only
 import 'package:evolution_portal/widgets/bottom_nav.dart';
 import 'package:evolution_portal/widgets/global_search.dart';
 import 'app_scroll_behavior.dart';
@@ -317,6 +317,7 @@ class _AppScaffoldState extends ConsumerState<AppScaffold> {
     // Clear actions only when navigating to a different page
     if (pathChanged) {
       pageActions.value = const <PageAction>[];
+      pageTopActions.value = const <PageAction>[];
 
       // Clear per-page navigation config to avoid stale next/back targets
       // while the new page mounts.
@@ -656,6 +657,7 @@ class _AppScaffoldState extends ConsumerState<AppScaffold> {
 
     // Always start with no stale global state from a previous AppScaffold.
     pageActions.value = const <PageAction>[];
+    pageTopActions.value = const <PageAction>[];
     pageNav.value = null;
     EvolutionScrollRegistry.activeScrollable.value = null;
     EvolutionScrollRegistry.activePopupContext.value = null;
@@ -848,14 +850,18 @@ class _AppScaffoldState extends ConsumerState<AppScaffold> {
                 }
               }
 
-              return CurrencyCardStrip(
-                showBack: showBack,
-                onBack: showBack ? onBack : null,
-                showNext: showNext,
-                nextEnabled: nextEnabled,
-                nextLoading: _navNextBusy,
-                nextLabel: cfg?.nextLabel ?? 'Next',
-                onNext: showNext ? onNext : null,
+              return ValueListenableBuilder<List<PageAction>>(
+                valueListenable: pageTopActions,
+                builder: (context, topActions, _) => CurrencyCardStrip(
+                  showBack: showBack,
+                  onBack: showBack ? onBack : null,
+                  showNext: showNext,
+                  nextEnabled: nextEnabled,
+                  nextLoading: _navNextBusy,
+                  nextLabel: cfg?.nextLabel ?? 'Next',
+                  onNext: showNext ? onNext : null,
+                  actions: topActions,
+                ),
               );
             },
           );

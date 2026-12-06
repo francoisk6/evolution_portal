@@ -27,6 +27,7 @@ import '../../app/app_theme.dart';
 import '../../widgets/status_pill.dart';
 import '../../widgets/v2_chips.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/keep_alive_box.dart';
 import '../../widgets/skeleton.dart';
 import '../../utils/buy_again.dart';
 import 'package:go_router/go_router.dart';
@@ -1292,33 +1293,9 @@ class _TransactionHistoryPageState
     // V1 shows the summary header only in phone portrait; V2 card view always.
     final showSummaryHeader = v2 ? !useGrid : (isCompact && isPortrait);
     final quick = V2DateRange.match(st.filters.from, st.filters.to);
-    return PageActions(
-      actions: [
-        if (v2 && wideLayout)
-          PageAction(
-            label: useGrid ? 'Card view' : 'Grid view',
-            icon: useGrid ? Icons.view_agenda_outlined : Icons.grid_on,
-            onTap: _toggleV2WideCards,
-          ),
-        PageAction(
-          label: _isExporting ? 'Exporting...' : 'Export Excel',
-          icon: Icons.file_download_outlined,
-          onTap: _isExporting ? () {} : _exportToExcel,
-        ),
-        PageAction(
-            label: 'Filter', icon: Icons.filter_list, onTap: _openFilters),
-      ],
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            // V2 card view: one readable centred column on wide screens.
-            constraints: BoxConstraints(
-                maxWidth: v2 && !useGrid ? 980 : double.infinity),
-            child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+    // Chips and summary. Card view: they scroll away with the list so the
+    // orders get the whole height (phones); grid view: fixed on top.
+    final topBlock = <Widget>[
             if (v2) ...[
               V2ChipRow(options: [
                 for (final r in V2DateRange.all)
@@ -1368,6 +1345,37 @@ class _TransactionHistoryPageState
               ),
               const SizedBox(height: 12),
             ],
+    ];
+
+    return PageActions(
+      top: true,
+      actions: [
+        if (v2 && wideLayout)
+          PageAction(
+            label: useGrid ? 'Card view' : 'Grid view',
+            icon: useGrid ? Icons.view_agenda_outlined : Icons.grid_on,
+            onTap: _toggleV2WideCards,
+          ),
+        PageAction(
+          label: _isExporting ? 'Exporting...' : 'Export Excel',
+          icon: Icons.file_download_outlined,
+          onTap: _isExporting ? () {} : _exportToExcel,
+        ),
+        PageAction(
+            label: 'Filter', icon: Icons.filter_list, onTap: _openFilters),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            // V2 card view: one readable centred column on wide screens.
+            constraints: BoxConstraints(
+                maxWidth: v2 && !useGrid ? 980 : double.infinity),
+            child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (useGrid) ...topBlock,
             if (st.isRefreshing && st.items.isNotEmpty) ...[
               const LinearProgressIndicator(minHeight: 2),
               const SizedBox(height: 12),
@@ -1396,6 +1404,12 @@ class _TransactionHistoryPageState
                         emptyState: v2 ? _v2Empty(st) : null,
                       )
                     : _TxCardsList(
+                        header: topBlock.isEmpty
+                            ? null
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: topBlock,
+                              ),
                         st: st,
                         fg: _fg,
                         fgSoft: _fgSoft,
@@ -2456,7 +2470,11 @@ class _TxCardsList extends StatelessWidget {
   /// V2: friendly empty panel and skeleton rows while loading.
   final Widget? emptyState;
 
+  /// Shown above the orders and scrolled with them.
+  final Widget? header;
+
   const _TxCardsList({
+    this.header,
     required this.st,
     required this.fg,
     required this.fgSoft,
@@ -2474,8 +2492,9 @@ class _TxCardsList extends StatelessWidget {
     // Show balance whenever the API provides it.
     final showBalance = st.items.any((e) => (e.balance?.isNotEmpty ?? false));
 
-    // +1 for footer
-    final itemCount = st.items.length + 1;
+    // +1 for footer (+1 for the header)
+    final h = header != null ? 1 : 0;
+    final itemCount = h + st.items.length + 1;
 
     return GutterScrollbar(
       controller: vCtl,
@@ -2491,6 +2510,10 @@ class _TxCardsList extends StatelessWidget {
           separatorBuilder: (context, __) =>
               SizedBox(height: AppColors.of(context).gap(10)),
           itemBuilder: (context, i) {
+            if (h == 1) {
+              if (i == 0) return KeepAliveBox(child: header!);
+              i -= 1;
+            }
             if (i < st.items.length) {
               final e = st.items[i];
               return _TransactionCard(

@@ -20,16 +20,25 @@ class PageAction {
 final ValueNotifier<List<PageAction>> pageActions =
     ValueNotifier<List<PageAction>>(<PageAction>[]);
 
+/// Actions shown as small chips next to Back in the top strip instead of as
+/// floating buttons (pages that pass `top: true`).
+final ValueNotifier<List<PageAction>> pageTopActions =
+    ValueNotifier<List<PageAction>>(<PageAction>[]);
+
 /// Wrap your page content with this when the page wants to expose actions.
 /// The actions are set on init, updated on prop change, and cleared on dispose.
 class PageActions extends StatefulWidget {
   final List<PageAction> actions;
   final Widget child;
 
+  /// Show the actions next to Back in the top strip, not as floating buttons.
+  final bool top;
+
   const PageActions({
     super.key,
     required this.actions,
     required this.child,
+    this.top = false,
   });
 
   @override
@@ -37,12 +46,15 @@ class PageActions extends StatefulWidget {
 }
 
 class _PageActionsState extends State<PageActions> {
+  ValueNotifier<List<PageAction>> get _target =>
+      widget.top ? pageTopActions : pageActions;
+
   @override
   void initState() {
     super.initState();
     // Set actions for this page.
     SchedulerBinding.instance.addPostFrameCallback((_) {
-      pageActions.value = List<PageAction>.from(widget.actions);
+      _target.value = List<PageAction>.from(widget.actions);
     });
   }
 
@@ -51,7 +63,7 @@ class _PageActionsState extends State<PageActions> {
     super.didUpdateWidget(oldWidget);
     if (!listEquals(oldWidget.actions, widget.actions)) {
       SchedulerBinding.instance.addPostFrameCallback((_) {
-        pageActions.value = List<PageAction>.from(widget.actions);
+        _target.value = List<PageAction>.from(widget.actions);
       });
     }
   }
@@ -59,7 +71,7 @@ class _PageActionsState extends State<PageActions> {
   @override
   void dispose() {
     // Clear actions when leaving the page.
-    pageActions.value = const <PageAction>[];
+    _target.value = const <PageAction>[];
     super.dispose();
   }
 

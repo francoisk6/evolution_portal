@@ -2412,7 +2412,8 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
     return PageNav(
         config: PageNavConfig(
           onBack: () => context.go(backTarget),
-          showNext: true,
+          // V2 buys from its own "Buy now" button; V1 has no other button.
+          showNext: !AppColors.of(context).isV2,
           nextEnabled: nextEnabled,
           nextLabel: 'Buy',
           onNext: nextEnabled ? () => _submit(goHomeAfterSuccess: true) : null,

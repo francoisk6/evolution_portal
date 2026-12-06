@@ -7,6 +7,7 @@ import '../state/current_balance_provider.dart';
 import '../state/currency_provider.dart';
 import '../utils/money_format.dart';
 import '../utils/notify.dart';
+import 'page_action_bar.dart' show PageAction;
 
 // Keep the legacy currencyProvider (used by older pages / filters) in sync with the
 // server/session active currency maintained by CurrentBalanceNotifier.
@@ -76,7 +77,11 @@ class CurrencyCardStrip extends ConsumerWidget {
     this.nextLabel = 'Next',
     this.onNext,
     this.alignStart = false,
+    this.actions = const <PageAction>[],
   });
+
+  /// Page buttons shown right after Back (e.g. Add Balance, Filter).
+  final List<PageAction> actions;
 
   /// Left-align the currency chips (V2 Home balance card); default centred.
   final bool alignStart;
@@ -123,7 +128,7 @@ class CurrencyCardStrip extends ConsumerWidget {
     Widget wrap(List<Widget> children) {
       // Currency chips centered on top; Back/Next on their own row below,
       // pinned to the left/right edges.
-      final showNav = showBack || showNext;
+      final showNav = showBack || showNext || actions.isNotEmpty;
 
       return Container(
         width: double.infinity,
@@ -151,7 +156,19 @@ class CurrencyCardStrip extends ConsumerWidget {
                 child: Row(
                   children: [
                     if (showBack) backChip,
-                    const Spacer(),
+                    if (actions.isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          children: [
+                            for (final a in actions) _ActionChip(action: a),
+                          ],
+                        ),
+                      ),
+                    ] else
+                      const Spacer(),
                     if (showNext) nextChip,
                   ],
                 ),
@@ -235,6 +252,47 @@ class CurrencyCardStrip extends ConsumerWidget {
             }).toList(),
           );
         },
+      ),
+    );
+  }
+}
+
+class _ActionChip extends StatelessWidget {
+  final PageAction action;
+
+  const _ActionChip({required this.action});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme.primary;
+    return Tooltip(
+      message: action.label,
+      child: InkWell(
+        onTap: action.onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: c.withValues(alpha: .10),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: c.withValues(alpha: .35)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(action.icon, size: 14, color: c),
+              const SizedBox(width: 4),
+              Text(
+                action.label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: c,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

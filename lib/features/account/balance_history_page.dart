@@ -19,6 +19,7 @@ import '../../app/app_theme.dart';
 import '../../widgets/status_pill.dart';
 import '../../widgets/sales_chart.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/keep_alive_box.dart';
 import '../../widgets/skeleton.dart';
 import '../../widgets/v2_chips.dart';
 import '../../widgets/gutter_scrollbar.dart';
@@ -1520,7 +1521,56 @@ class _BalanceHistoryPageState extends ConsumerState<BalanceHistoryPage> {
     final f = state.filters;
     final quick = V2DateRange.match(f.from, f.to);
 
+    // Chips, chart and totals. Card view: they scroll away with the list so
+    // the entries get the whole height (phones); grid view: fixed on top.
+    final topBlock = <Widget>[
+            if (v2) ...[
+              V2ChipRow(options: [
+                V2ChipOption('All',
+                    selected: f.status == null,
+                    onTap: () => _applyBalanceFilters(f.copyWith(status: null))),
+                V2ChipOption('Paid',
+                    selected: f.status == true,
+                    onTap: () => _applyBalanceFilters(f.copyWith(status: true))),
+                V2ChipOption('Due',
+                    selected: f.status == false,
+                    onTap: () => _applyBalanceFilters(f.copyWith(status: false))),
+                for (final r in V2DateRange.all)
+                  V2ChipOption(r.label,
+                      selected: quick == r,
+                      onTap: () => _applyBalanceFilters(
+                          f.copyWith(from: r.from, to: r.to))),
+                V2ChipOption('More filters…',
+                    selected: false, onTap: _openFilters),
+              ]),
+              const SizedBox(height: 10),
+              // Phones: no chart, the list comes first.
+              if (w >= 600) const SalesTrendCard(),
+            ],
+            if (!v2 && isCompact && isPortrait) ...[
+              _BalanceFiltersSummary(
+                filters: state.filters,
+                filterData: state.filterData,
+                currencies: ref.watch(currencyProvider).all,
+                fg: _fg,
+                fgSoft: _fgSoft,
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (state.totals.isNotEmpty) ...[
+              _BalanceTotalsHeader(
+                totals: state.totals,
+                fg: _fg,
+                fgSoft: _fgSoft,
+                expanded: _totalsExpanded,
+                onToggle: () => setState(() => _totalsExpanded = !_totalsExpanded),
+              ),
+              const SizedBox(height: 12),
+            ],
+    ];
+
     return PageActions(
+      top: true,
       actions: [
         if (v2 && wideLayout)
           PageAction(
@@ -1549,48 +1599,7 @@ class _BalanceHistoryPageState extends ConsumerState<BalanceHistoryPage> {
             child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (v2) ...[
-              V2ChipRow(options: [
-                V2ChipOption('All',
-                    selected: f.status == null,
-                    onTap: () => _applyBalanceFilters(f.copyWith(status: null))),
-                V2ChipOption('Paid',
-                    selected: f.status == true,
-                    onTap: () => _applyBalanceFilters(f.copyWith(status: true))),
-                V2ChipOption('Due',
-                    selected: f.status == false,
-                    onTap: () => _applyBalanceFilters(f.copyWith(status: false))),
-                for (final r in V2DateRange.all)
-                  V2ChipOption(r.label,
-                      selected: quick == r,
-                      onTap: () => _applyBalanceFilters(
-                          f.copyWith(from: r.from, to: r.to))),
-                V2ChipOption('More filters…',
-                    selected: false, onTap: _openFilters),
-              ]),
-              const SizedBox(height: 10),
-              const SalesTrendCard(),
-            ],
-            if (!v2 && isCompact && isPortrait) ...[
-              _BalanceFiltersSummary(
-                filters: state.filters,
-                filterData: state.filterData,
-                currencies: ref.watch(currencyProvider).all,
-                fg: _fg,
-                fgSoft: _fgSoft,
-              ),
-              const SizedBox(height: 12),
-            ],
-            if (state.totals.isNotEmpty) ...[
-              _BalanceTotalsHeader(
-                totals: state.totals,
-                fg: _fg,
-                fgSoft: _fgSoft,
-                expanded: _totalsExpanded,
-                onToggle: () => setState(() => _totalsExpanded = !_totalsExpanded),
-              ),
-              const SizedBox(height: 12),
-            ],
+            if (useGrid) ...topBlock,
             if (state.loading && state.items.isNotEmpty) ...[
               const LinearProgressIndicator(minHeight: 2),
               const SizedBox(height: 12),
@@ -1613,6 +1622,12 @@ class _BalanceHistoryPageState extends ConsumerState<BalanceHistoryPage> {
                         onOpenNote: _showNoteDialog,
                       )
                     : _BalanceCardsList(
+                        header: topBlock.isEmpty
+                            ? null
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: topBlock,
+                              ),
                         state: state,
                         fg: _fg,
                         fgSoft: _fgSoft,
@@ -1786,7 +1801,11 @@ class _BalanceCardsList extends StatelessWidget {
   final VoidCallback onLoadMore;
   final Future<void> Function(BalanceEntry entry) onOpenNote;
 
+  /// Shown above the entries and scrolled with them.
+  final Widget? header;
+
   const _BalanceCardsList({
+    this.header,
     required this.state,
     required this.fg,
     required this.fgSoft,
@@ -1799,20 +1818,33 @@ class _BalanceCardsList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final v2 = AppColors.of(context).isV2;
+    Widget? placeholder;
     if (state.loading && state.items.isEmpty) {
-      if (v2) return const SkeletonList(rows: 5, padding: EdgeInsets.zero);
-      return const Center(child: CircularProgressIndicator());
+      placeholder = v2
+          ? const SkeletonList(rows: 5, padding: EdgeInsets.zero)
+          : const Center(child: CircularProgressIndicator());
+    } else if (state.items.isEmpty) {
+      placeholder = v2
+          ? const EmptyState(
+              icon: Icons.account_balance_wallet_outlined,
+              title: 'No wallet entries here',
+              message: 'Top-ups and payments for this period show here. '
+                  'Try another period or filter.',
+            )
+          : const Center(child: Text('No balance entries.'));
     }
-    if (state.items.isEmpty) {
-      if (v2) {
-        return const EmptyState(
-          icon: Icons.account_balance_wallet_outlined,
-          title: 'No wallet entries here',
-          message: 'Top-ups and payments for this period show here. '
-              'Try another period or filter.',
-        );
-      }
-      return const Center(child: Text('No balance entries.'));
+    if (placeholder != null) {
+      if (header == null) return placeholder;
+      // Keep the chips usable (and scrollable) while empty or loading.
+      return ListView(
+        controller: vCtl,
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          header!,
+          const SizedBox(height: 24),
+          placeholder,
+        ],
+      );
     }
 
     final showLoadMore = state.hasMore && !state.loading;
@@ -1826,9 +1858,15 @@ class _BalanceCardsList extends StatelessWidget {
         child: ListView.separated(
           controller: vCtl,
           physics: const AlwaysScrollableScrollPhysics(),
-          itemCount: state.items.length + (showLoadMore ? 1 : 0),
+          itemCount: (header != null ? 1 : 0) +
+              state.items.length +
+              (showLoadMore ? 1 : 0),
           separatorBuilder: (_, __) => const SizedBox(height: 8),
           itemBuilder: (context, index) {
+            if (header != null) {
+              if (index == 0) return KeepAliveBox(child: header!);
+              index -= 1;
+            }
             if (index >= state.items.length) {
               return Padding(
                 padding: const EdgeInsets.fromLTRB(0, 8, 0, 16),
