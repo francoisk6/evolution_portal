@@ -18,6 +18,7 @@ import '../../utils/notify.dart';
 import '../../utils/pick_avatar.dart';
 import '../../widgets/grid_scroll_container.dart';
 import '../../widgets/page_action_bar.dart' show PageActions, PageAction;
+import 'app_preferences_section.dart';
 
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -1081,6 +1082,7 @@ class _ProfileRightColumn extends StatelessWidget {
             isDense: true,
           ),
         ),
+        const AppPreferencesSection(),
       ],
     );
   }

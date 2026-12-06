@@ -24,6 +24,7 @@ import '../state/pending_orders_provider.dart';
 import '../state/nav_history_provider.dart';
 import '../routing/route_names.dart';
 import '../utils/notify.dart';
+import '../utils/system_notify.dart';
 
 class AppScaffold extends ConsumerStatefulWidget {
   final Widget body;
@@ -759,6 +760,15 @@ class _AppScaffoldState extends ConsumerState<AppScaffold> {
           final ok = done.where((o) => o.ok).length;
           text = '${done.length} orders finished: $ok done'
               '${ok == done.length ? '' : ', ${done.length - ok} not done'}';
+        }
+        // App in a background tab / minimised: a system notification too
+        // (Profile > Order alerts; the browser must have allowed it).
+        if (ref.read(sessionProvider).orderAlerts && appInBackground) {
+          showSystemNotification(
+            allOk ? 'Order finished' : 'Order not completed',
+            text,
+            tag: 'order-${done.first.id}',
+          );
         }
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
