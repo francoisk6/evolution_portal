@@ -82,7 +82,15 @@ class _OnlineBrandSelectionPageState
   bool _cvPricingPersistQueued = false;
 
   String _q = '';
-  int? _gsd; // selected tab id
+  int? _gsd; // selected tab id; null = let the server open the first tab
+
+  // The tab the server actually opened (payload.active), so a null _gsd can
+  // still be saved for Back and used for the customer lookup.
+  int? _shownGsd;
+
+  // Starred / Buy-again shortcut: its brand is selected once, as if tapped,
+  // so the user can press Next straight away.
+  bool _focusPicked = false;
 
   // Shortcut with a number on an account-lookup tab: run the lookup once by
   // itself (the same request as pressing Info).
@@ -169,7 +177,7 @@ class _OnlineBrandSelectionPageState
     ref.read(onlineFlowProvider.notifier).saveBrand(
           OnlineBrandFlowState(
             routeKey: _flowRouteKey,
-            selectedGsd: _gsd ?? _defaultGsd,
+            selectedGsd: _gsd ?? _shownGsd ?? _defaultGsd,
             searchText: _searchCtl.text,
             accountText: _accountCtl.text,
             pageScrollOffset: _pageScrollController.hasClients
@@ -246,7 +254,7 @@ class _OnlineBrandSelectionPageState
         ref.read(onlineCustomerInfoProvider.notifier).state =
             OnlineCustomerInfoState(
           accountNumber: _accountCtl.text.trim(),
-          groupSubdetailId: _gsd ?? _defaultGsd,
+          groupSubdetailId: _gsd ?? _shownGsd ?? _defaultGsd,
           response: _customerInfo!,
         );
       });
@@ -291,7 +299,9 @@ class _OnlineBrandSelectionPageState
       _pendingTabsScrollOffset = saved.tabsScrollOffset;
       _restoreCustomerInfoFromFlow();
     } else {
-      _gsd = widget.initialGsd ?? _defaultGsd;
+      // No tab in the link: send none, so the server opens the FIRST tab
+      // (asking for id 1 opened "Direct Refill" wherever it sat).
+      _gsd = widget.initialGsd;
     }
 
     final prefill = widget.prefillNumber?.trim() ?? '';
@@ -759,6 +769,7 @@ class _OnlineBrandSelectionPageState
                       final activeId = (payload.activeSubdetailId != 0)
                           ? payload.activeSubdetailId
                           : (_gsd ?? _defaultGsd);
+                      _shownGsd = activeId;
 
                       OnlineSubdetailTab? activeTab;
                       if (tabs.isNotEmpty) {
@@ -918,14 +929,29 @@ class _OnlineBrandSelectionPageState
                       // UX: if there is only ONE available brand in the active tab (and this is not the CV flow),
                       // auto-select it so the page-level Next behaves as if the user tapped the brand.
                       // NOTE: We base this on the *full* available pool (before any search filtering).
-                      final shouldAutoSelectSingleBrand = !hasCvPricing &&
-                          searchPoolCount == 1 &&
-                          brands.length == 1;
-                      if (shouldAutoSelectSingleBrand) {
+                      // Same for a starred / Buy-again shortcut whose brand is on this tab
+                      // (on account-lookup tabs: once the lookup lists it as available).
+                      OnlineBrand? autoPick;
+                      var pickIsFocus = false;
+                      if (!hasCvPricing) {
+                        if (searchPoolCount == 1 && brands.length == 1) {
+                          autoPick = brands.first;
+                        } else if (!_focusPicked &&
+                            widget.focusBrandId != null) {
+                          for (final b in brands) {
+                            if (b.id == widget.focusBrandId) {
+                              autoPick = b;
+                              pickIsFocus = true;
+                              break;
+                            }
+                          }
+                        }
+                      }
+                      if (autoPick != null) {
+                        final b = autoPick;
+                        if (pickIsFocus) _focusPicked = true;
                         WidgetsBinding.instance.addPostFrameCallback((_) {
                           if (!mounted) return;
-
-                          final b = brands.first;
 
                           // Keep criteria_info clean for non-CV flows when Next is used without tapping.
                           if (!hasInfo) {
@@ -978,7 +1004,7 @@ class _OnlineBrandSelectionPageState
                             tabs: tabs,
                             activeId: activeId,
                             onTap: (id) {
-                              if (id == _gsd) return;
+                              if (id == (_gsd ?? _shownGsd)) return;
                               setState(() {
                                 _gsd = id;
                                 _searchCtl.clear();
