@@ -18,6 +18,10 @@ import '../../state/online_customer_info_provider.dart';
 import '../../state/online_purchase_criteria_provider.dart';
 import '../../state/online_flow_state_provider.dart';
 import '../../state/session_provider.dart';
+import '../../state/favorite_brands_provider.dart';
+import '../../state/purchase_prefill_provider.dart';
+import '../../widgets/empty_state.dart';
+import '../../widgets/skeleton.dart';
 import '../../utils/contact_phone_picker.dart';
 import '../../widgets/grid_scroll_container.dart';
 import '../../widgets/error_message.dart';
@@ -34,12 +38,22 @@ class OnlineBrandSelectionPage extends ConsumerStatefulWidget {
   final String? productKey;
   final String? searchMode;
 
+  /// Shortcut (Buy again / starred brand): list this brand first.
+  final int? focusBrandId;
+
+  /// Shortcut: number for the account lookup and the Purchase form.
+  final String? prefillNumber;
+  final String? prefillName;
+
   const OnlineBrandSelectionPage({
     super.key,
     required this.groupDetailId,
     this.initialGsd,
     this.productKey,
     this.searchMode,
+    this.focusBrandId,
+    this.prefillNumber,
+    this.prefillName,
   });
 
   @override
@@ -69,6 +83,43 @@ class _OnlineBrandSelectionPageState
 
   String _q = '';
   int? _gsd; // selected tab id
+
+  // Shortcut with a number on an account-lookup tab: run the lookup once by
+  // itself (the same request as pressing Info).
+  bool _autoInfoPending = false;
+
+  /// Shortcut brand first, everything else in server order.
+  List<OnlineBrand> _focusFirst(List<OnlineBrand> list) {
+    final id = widget.focusBrandId;
+    if (id == null || list.length < 2) return list;
+    final i = list.indexWhere((b) => b.id == id);
+    if (i <= 0) return list;
+    return [list[i], ...list.take(i), ...list.skip(i + 1)];
+  }
+
+  void _toggleStar(OnlineBrand b, OnlineBrandsPayload payload) {
+    final label = (b.displayTitle.isNotEmpty
+            ? b.displayTitle
+            : (b.displayName.isNotEmpty ? b.displayName : b.name))
+        .trim();
+    ref
+        .read(favoriteBrandsProvider.notifier)
+        .toggle(
+          b.id,
+          hint: FavoriteBrand(
+            brandId: b.id,
+            label: label,
+            avatar: payload.groupDetail.avatar,
+            groupDetailId: widget.groupDetailId > 0 ? widget.groupDetailId : null,
+            groupSubdetailId: payload.active.subdetailId,
+          ),
+        )
+        .catchError((e) {
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+          content: Text('$e'.replaceFirst('Exception: ', ''))));
+    });
+  }
 
   // Customer-info flow (for tabs with has_info=true)
   bool _infoLoading = false;
@@ -241,6 +292,31 @@ class _OnlineBrandSelectionPageState
       _restoreCustomerInfoFromFlow();
     } else {
       _gsd = widget.initialGsd ?? _defaultGsd;
+    }
+
+    final prefill = widget.prefillNumber?.trim() ?? '';
+    if (prefill.isNotEmpty) {
+      // A restored lookup belongs to whatever account was typed last time;
+      // drop it so the brands shown match this number.
+      final stale = _accountCtl.text.trim() != prefill;
+      _accountCtl.text = prefill;
+      _autoInfoPending = true;
+      if (stale) {
+        _customerInfo = null;
+        _customerInfoError = null;
+      }
+      final brandId = widget.focusBrandId;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (stale) _resetCustomerInfo();
+        if (brandId != null) {
+          ref.read(purchasePrefillProvider.notifier).state = PurchasePrefill(
+            brandId: brandId,
+            number: prefill,
+            name: widget.prefillName ?? '',
+          );
+        }
+      });
     }
 
     _searchCtl.addListener(() {
@@ -581,6 +657,8 @@ class _OnlineBrandSelectionPageState
 
     final async = ref.watch(onlineBrandsPayloadProvider(query));
     final selection = ref.watch(onlineBrandSelectionProvider);
+    final favs = ref.watch(favoriteBrandsProvider);
+    final v2 = AppColors.of(context).isV2;
 
     // Next is only relevant for the CableVision (CV) pricing flow.
     final showCvNext = async.maybeWhen(
@@ -648,12 +726,18 @@ class _OnlineBrandSelectionPageState
                   final isMobile = c.maxWidth < 720;
 
                   final body = async.when(
-                    loading: () => const Center(
-                      child: Padding(
-                        padding: EdgeInsets.only(top: 60),
-                        child: CircularProgressIndicator(),
-                      ),
-                    ),
+                    loading: () => v2
+                        ? const Padding(
+                            padding: EdgeInsets.only(top: 12),
+                            child: SkeletonGrid(
+                                count: 6, tileWidth: 300, tileHeight: 160),
+                          )
+                        : const Center(
+                            child: Padding(
+                              padding: EdgeInsets.only(top: 60),
+                              child: CircularProgressIndicator(),
+                            ),
+                          ),
                     error: (e, _) => Center(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -705,6 +789,18 @@ class _OnlineBrandSelectionPageState
                           if (activeTab?.hasInfo != true) return;
                           if (_accountCtl.text.trim().isEmpty) return;
                           if (_infoLoading) return;
+                          _fetchCustomerInfo(groupSubdetailId: activeId);
+                        });
+                      }
+
+                      if (hasInfo &&
+                          _autoInfoPending &&
+                          !_infoLoading &&
+                          _customerInfo == null &&
+                          _accountCtl.text.trim().isNotEmpty) {
+                        _autoInfoPending = false;
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (!mounted) return;
                           _fetchCustomerInfo(groupSubdetailId: activeId);
                         });
                       }
@@ -774,7 +870,7 @@ class _OnlineBrandSelectionPageState
                             }).toList(growable: false);
                           }
 
-                          brands = base;
+                          brands = _focusFirst(base);
                         } else {
                           brands = const <OnlineBrand>[];
                         }
@@ -795,6 +891,7 @@ class _OnlineBrandSelectionPageState
                           ].join(' ').toLowerCase();
                           return hay.contains(q);
                         }).toList(growable: false);
+                        brands = _focusFirst(brands);
                       }
 
                       // SPECIAL CASE: if API returns CV pricing, we show the CV form card UI
@@ -1167,10 +1264,28 @@ class _OnlineBrandSelectionPageState
                             ),
                           ] else if (!hasInfo) ...[
                             if (brands.isEmpty)
-                              const Padding(
-                                padding: EdgeInsets.only(top: 30),
-                                child: Center(child: Text('No brands found.')),
-                              )
+                              v2
+                                  ? EmptyState(
+                                      icon: Icons.search_off_rounded,
+                                      title: _q.trim().isNotEmpty
+                                          ? 'No brands match "${_q.trim()}"'
+                                          : 'No brands here yet',
+                                      message: _q.trim().isNotEmpty
+                                          ? 'Try another word or clear the search.'
+                                          : 'Try another tab above.',
+                                      actionLabel: _q.trim().isNotEmpty
+                                          ? 'Clear search'
+                                          : null,
+                                      actionIcon: Icons.close,
+                                      onAction: _q.trim().isNotEmpty
+                                          ? () => _searchCtl.clear()
+                                          : null,
+                                    )
+                                  : const Padding(
+                                      padding: EdgeInsets.only(top: 30),
+                                      child:
+                                          Center(child: Text('No brands found.')),
+                                    )
                             else
                               GridView.builder(
                                 shrinkWrap: true,
@@ -1194,6 +1309,11 @@ class _OnlineBrandSelectionPageState
                                     brand: b,
                                     mainLogoUrl: payload.groupDetail.avatar,
                                     subdetailLabel: activeTab?.displayName ?? '',
+                                    favorite: favs.supported
+                                        ? favs.contains(b.id)
+                                        : null,
+                                    onToggleFavorite: () =>
+                                        _toggleStar(b, payload),
                                     selected: isSelected,
                                     onTap: () {
                                       // Clear any previous criteria_info (only CV flow sets it).
@@ -1220,13 +1340,20 @@ class _OnlineBrandSelectionPageState
                             // hasInfo grid (unchanged)
                             if (_customerInfo?.success == true) ...[
                               if (brands.isEmpty)
-                                const Padding(
-                                  padding: EdgeInsets.only(top: 30),
-                                  child: Center(
-                                    child: Text(
-                                        'No available brands for this account.'),
-                                  ),
-                                )
+                                v2
+                                    ? const EmptyState(
+                                        icon: Icons.person_search_outlined,
+                                        title: 'Nothing available for this account',
+                                        message:
+                                            'Check the number, or try another tab.',
+                                      )
+                                    : const Padding(
+                                        padding: EdgeInsets.only(top: 30),
+                                        child: Center(
+                                          child: Text(
+                                              'No available brands for this account.'),
+                                        ),
+                                      )
                               else
                                 GridView.builder(
                                   shrinkWrap: true,
@@ -1261,6 +1388,11 @@ class _OnlineBrandSelectionPageState
                                       overridePriceRaw:
                                           totalRaw.isNotEmpty ? totalRaw : null,
                                       overridePriceCurrency: currency,
+                                      favorite: favs.supported
+                                          ? favs.contains(b.id)
+                                          : null,
+                                      onToggleFavorite: () =>
+                                          _toggleStar(b, payload),
                                       selected: isSelected,
                                       onTap: () {
                                         // Persist has_info so the purchase flow and backend can treat it

@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../state/saved_numbers_provider.dart';
+import 'save_number_dialog.dart';
 
 import '../storage/input_history_store.dart';
 import '../utils/contact_phone_picker.dart';
 
-class HistoryTextField extends StatefulWidget {
+class HistoryTextField extends ConsumerStatefulWidget {
   final String historyKey;
   final TextEditingController controller;
   final FocusNode? focusNode;
@@ -23,6 +27,10 @@ class HistoryTextField extends StatefulWidget {
   final VoidCallback? onEditingComplete;
   final int maxHistoryItems;
   final bool enablePhoneContactPicker;
+
+  /// Offer the account's saved numbers (name + number) and a "save" button.
+  /// Null = automatic: number fields (phone keyboard) and the account lookup.
+  final bool? enableSavedNumbers;
 
   const HistoryTextField({
     super.key,
@@ -44,13 +52,14 @@ class HistoryTextField extends StatefulWidget {
     this.onEditingComplete,
     this.maxHistoryItems = 8,
     this.enablePhoneContactPicker = true,
+    this.enableSavedNumbers,
   });
 
   @override
-  State<HistoryTextField> createState() => _HistoryTextFieldState();
+  ConsumerState<HistoryTextField> createState() => _HistoryTextFieldState();
 }
 
-class _HistoryTextFieldState extends State<HistoryTextField> {
+class _HistoryTextFieldState extends ConsumerState<HistoryTextField> {
   final LayerLink _layerLink = LayerLink();
   final GlobalKey _fieldKey = GlobalKey();
 
@@ -60,6 +69,17 @@ class _HistoryTextFieldState extends State<HistoryTextField> {
   OverlayEntry? _overlayEntry;
   List<String> _history = const <String>[];
   List<String> _visibleHistory = const <String>[];
+  List<SavedNumber> _visibleSaved = const <SavedNumber>[];
+
+  bool get _savedEnabled {
+    if (widget.obscureText) return false;
+    return widget.enableSavedNumbers ??
+        (widget.keyboardType == TextInputType.phone ||
+            widget.historyKey == 'online.account_lookup');
+  }
+
+  bool get _hasSuggestions =>
+      _visibleHistory.isNotEmpty || _visibleSaved.isNotEmpty;
   double _fieldWidth = 0;
   double _fieldHeight = 0;
   bool _isSelectingItem = false;
@@ -191,9 +211,26 @@ class _HistoryTextFieldState extends State<HistoryTextField> {
 
   void _refreshVisibleHistory() {
     final q = widget.controller.text.trim().toLowerCase();
+    final qn = normalizeNumber(q);
+    if (_savedEnabled) {
+      final saved = ref.read(savedNumbersProvider).items;
+      _visibleSaved = saved.where((e) {
+        if (q.isEmpty) return true;
+        // An exact match is already in the field: nothing to suggest.
+        if (normalizeNumber(e.number) == qn) return false;
+        return e.name.toLowerCase().contains(q) ||
+            (qn.isNotEmpty && normalizeNumber(e.number).contains(qn));
+      }).take(8).toList(growable: false);
+    } else {
+      _visibleSaved = const <SavedNumber>[];
+    }
+    final savedNumbers = {
+      for (final e in _visibleSaved) normalizeNumber(e.number),
+    };
     _visibleHistory = _history.where((item) {
       final s = item.trim();
       if (s.isEmpty) return false;
+      if (savedNumbers.contains(normalizeNumber(s))) return false;
       if (q.isEmpty) return true;
       return s.toLowerCase().contains(q);
     }).toList(growable: false);
@@ -204,7 +241,7 @@ class _HistoryTextFieldState extends State<HistoryTextField> {
         !widget.enabled ||
         widget.obscureText ||
         _suppressOverlayWhileFocused ||
-        _visibleHistory.isEmpty) {
+        !_hasSuggestions) {
       _hideOverlay();
       return;
     }
@@ -222,7 +259,7 @@ class _HistoryTextFieldState extends State<HistoryTextField> {
         !widget.enabled ||
         widget.obscureText ||
         _suppressOverlayWhileFocused ||
-        _visibleHistory.isEmpty) {
+        !_hasSuggestions) {
       return;
     }
 
@@ -246,6 +283,7 @@ class _HistoryTextFieldState extends State<HistoryTextField> {
         selection: TextSelection.collapsed(offset: item.length),
       );
       widget.onChanged?.call(item);
+      if (mounted) setState(() {});
 
       _refreshVisibleHistory();
       _hideOverlay();
@@ -276,8 +314,46 @@ class _HistoryTextFieldState extends State<HistoryTextField> {
         ContactPhonePicker.looksLikePhoneHint(widget.decoration.helperText);
   }
 
+  Widget? _saveButton() {
+    if (!_savedEnabled || !widget.enabled) return null;
+    final st = ref.watch(savedNumbersProvider);
+    if (!st.supported) return null;
+    final text = widget.controller.text.trim();
+    if (text.isEmpty) return null;
+    final saved = st.find(text);
+    return IconButton(
+      tooltip: saved == null
+          ? 'Save this number'
+          : 'Saved as ${saved.name.isEmpty ? saved.number : saved.name}',
+      visualDensity: VisualDensity.compact,
+      icon: Icon(
+        saved == null ? Icons.bookmark_add_outlined : Icons.bookmark_rounded,
+        color: saved == null ? null : Theme.of(context).colorScheme.primary,
+      ),
+      onPressed: () async {
+        _hideOverlay();
+        _suppressOverlayWhileFocused = true;
+        await showSaveNumberDialog(context, ref, number: text);
+        if (!mounted) return;
+        _suppressOverlayWhileFocused = false;
+        setState(() {});
+      },
+    );
+  }
+
   InputDecoration _effectiveDecoration() {
-    if (!_shouldShowPhoneContactPicker) return widget.decoration;
+    final save = _saveButton();
+    final base = save == null
+        ? widget.decoration
+        : widget.decoration.copyWith(
+            suffixIcon: widget.decoration.suffixIcon == null
+                ? save
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [widget.decoration.suffixIcon!, save],
+                  ),
+          );
+    if (!_shouldShowPhoneContactPicker) return base;
 
     final contactButton = IconButton(
       tooltip: 'Choose from contacts',
@@ -292,12 +368,12 @@ class _HistoryTextFieldState extends State<HistoryTextField> {
       onPressed: _isPickingContact ? null : _pickPhoneFromContacts,
     );
 
-    final existingSuffix = widget.decoration.suffixIcon;
+    final existingSuffix = base.suffixIcon;
     if (existingSuffix == null) {
-      return widget.decoration.copyWith(suffixIcon: contactButton);
+      return base.copyWith(suffixIcon: contactButton);
     }
 
-    return widget.decoration.copyWith(
+    return base.copyWith(
       suffixIcon: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -383,10 +459,59 @@ class _HistoryTextFieldState extends State<HistoryTextField> {
                 child: ListView.separated(
                   padding: const EdgeInsets.symmetric(vertical: 6),
                   shrinkWrap: true,
-                  itemCount: _visibleHistory.length,
+                  itemCount: _visibleSaved.length + _visibleHistory.length,
                   separatorBuilder: (_, __) => const Divider(height: 1),
                   itemBuilder: (context, index) {
-                    final item = _visibleHistory[index];
+                    if (index < _visibleSaved.length) {
+                      final e = _visibleSaved[index];
+                      return Listener(
+                        behavior: HitTestBehavior.opaque,
+                        onPointerDown: (_) => _selectItem(e.number),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 8),
+                          child: Row(
+                            children: [
+                              Icon(Icons.bookmark_rounded,
+                                  size: 16, color: theme.colorScheme.primary),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    if (e.name.isNotEmpty)
+                                      Text(
+                                        e.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: (widget.style ??
+                                                const TextStyle())
+                                            .copyWith(
+                                                fontWeight: FontWeight.w700),
+                                      ),
+                                    Text(
+                                      e.number,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: e.name.isEmpty
+                                          ? widget.style
+                                          : (widget.style ??
+                                                  const TextStyle())
+                                              .copyWith(
+                                                  fontSize: 12,
+                                                  color: theme.colorScheme
+                                                      .onSurfaceVariant),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }
+                    final item =
+                        _visibleHistory[index - _visibleSaved.length];
                     return Listener(
                       behavior: HitTestBehavior.opaque,
                       onPointerDown: (_) {
@@ -417,6 +542,12 @@ class _HistoryTextFieldState extends State<HistoryTextField> {
 
   @override
   Widget build(BuildContext context) {
+    // Saved numbers arrive (or change) after the field was built.
+    ref.listen<SavedNumbersState>(savedNumbersProvider, (_, __) {
+      if (!_savedEnabled) return;
+      _refreshVisibleHistory();
+      _refreshOverlay();
+    });
     return CompositedTransformTarget(
       link: _layerLink,
       child: SizedBox(
@@ -436,6 +567,7 @@ class _HistoryTextFieldState extends State<HistoryTextField> {
           inputFormatters: widget.inputFormatters,
           onChanged: (value) {
             _suppressOverlayWhileFocused = false;
+            if (_savedEnabled) setState(() {});
             widget.onChanged?.call(value);
             _refreshVisibleHistory();
             _refreshOverlay();

@@ -17,6 +17,10 @@ class OnlineBrandCard extends StatelessWidget {
   final bool selected;
   final VoidCallback? onTap;
 
+  /// Star (favourite) state; null hides the star.
+  final bool? favorite;
+  final VoidCallback? onToggleFavorite;
+
   const OnlineBrandCard({
     super.key,
     required this.brand,
@@ -26,6 +30,8 @@ class OnlineBrandCard extends StatelessWidget {
     this.overridePriceCurrency,
     required this.selected,
     required this.onTap,
+    this.favorite,
+    this.onToggleFavorite,
   });
 
   String _mediaUrl(String avatar) {
@@ -153,6 +159,16 @@ class OnlineBrandCard extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (favorite != null)
+                      IconButton(
+                        tooltip: favorite! ? 'Remove star' : 'Star this brand',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: onToggleFavorite,
+                        icon: Icon(
+                          favorite! ? Icons.star_rounded : Icons.star_border_rounded,
+                          color: favorite! ? const Color(0xFFFFD54F) : mutedFg,
+                        ),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 10),

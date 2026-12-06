@@ -96,12 +96,24 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               final gsd = int.tryParse(s.uri.queryParameters['gsd'] ?? '');
               final productKey = (s.uri.queryParameters['q'] ?? '').trim();
               final searchMode = (s.uri.queryParameters['search'] ?? '').trim();
+              // Shortcuts (Buy again, starred brands): list this brand first
+              // and pre-fill the number / name.
+              final focusBrand =
+                  int.tryParse(s.uri.queryParameters['brand'] ?? '');
+              final number = (s.uri.queryParameters['number'] ?? '').trim();
+              final name = (s.uri.queryParameters['name'] ?? '').trim();
 
               return OnlineBrandSelectionPage(
+                // A new shortcut must rebuild the page even when only the
+                // query changed.
+                key: ValueKey('brands:${s.uri}'),
                 groupDetailId: id,
                 initialGsd: gsd,
                 productKey: productKey.isEmpty ? null : productKey,
                 searchMode: searchMode.isEmpty ? null : searchMode,
+                focusBrandId: focusBrand,
+                prefillNumber: number.isEmpty ? null : number,
+                prefillName: name.isEmpty ? null : name,
               );
             },
           ),
