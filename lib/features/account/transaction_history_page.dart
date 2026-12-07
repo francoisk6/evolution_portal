@@ -396,7 +396,7 @@ class _TransactionHistoryPageState
   }
 
   void _buyAgain(TransactionListItem e) =>
-      buyAgain(context, ref, ctx: e.context, client: e.client);
+      buyAgain(context, ref, txId: e.id, ctx: e.context, client: e.client);
 
   /// V2 "nothing here": with filters on, offer to clear them; otherwise a
   /// friendly nudge to buy.
@@ -3580,7 +3580,9 @@ mixin TransactionDetailOpener<T extends ConsumerStatefulWidget>
                     onPressed: () {
                       Navigator.of(ctx).pop();
                       buyAgain(context, ref,
-                          ctx: detail.context, client: detail.client);
+                          txId: detail.id,
+                          ctx: detail.context,
+                          client: detail.client);
                     },
                     icon: Icons.replay_rounded,
                     label: 'Buy again',
