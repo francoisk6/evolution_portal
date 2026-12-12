@@ -25,6 +25,7 @@ class R {
   static const String adminWorkspaceOps = '/admin/workspace-ops';
   static const String adminWorkspaceTransactionCleanup =
       '/admin/workspace-transaction-cleanup';
+  static const String adminInputRuleRestrict = '/admin/input-rule-restrict';
   static const String adminPanel = '/admin-panel';
   static const String adminBatchRefill = '/admin/batch-refill';
   static const String adminBatchRefillGrid = '/admin/batch-refill/:sheetId';

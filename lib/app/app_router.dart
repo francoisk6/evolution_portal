@@ -17,6 +17,7 @@ import '../features/online/online_brand_selection_page.dart';
 import '../features/about/about_page.dart';
 import '../features/admin/user_brand_profit_page.dart';
 import '../features/admin/prepaid_stock_page.dart';
+import '../features/admin/input_rule_restrict_page.dart';
 import '../features/admin/pricing_groups/pricing_groups_page.dart';
 import '../features/admin/pricing_groups/dealer_pricing_groups_page.dart';
 import '../features/admin/terranet_stock_page.dart';
@@ -147,6 +148,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
               path: R.adminWorkspaceTransactionCleanup,
               builder: (c, s) => const WorkspaceTransactionCleanupPage()),
+          GoRoute(
+              path: R.adminInputRuleRestrict,
+              builder: (c, s) => const InputRuleRestrictPage()),
           GoRoute(
               path: R.adminBatchRefill,
               builder: (c, s) => const BatchSheetSelectorPage()),

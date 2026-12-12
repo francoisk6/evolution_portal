@@ -171,6 +171,16 @@ class LeftMenuDrawer extends ConsumerWidget {
                               Navigator.pop(context);
                             },
                           ),
+                        if (showMainSuperuserTools)
+                          ListTile(
+                            leading: const Icon(Icons.rule),
+                            title: const Text('Alfa/Touch restriction'),
+                            selected: isRoute(R.adminInputRuleRestrict),
+                            onTap: () {
+                              context.go(R.adminInputRuleRestrict);
+                              Navigator.pop(context);
+                            },
+                          ),
                         if (session.isSuperuser)
                           ExpansionTile(
                             leading: const Icon(Icons.cloud_sync_outlined),

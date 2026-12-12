@@ -2195,6 +2195,25 @@ class ApiService {
     return _sendJsonMap(url, method: 'POST', auth: true, timeout: timeout);
   }
 
+  // ───────────────── ONLINE / ALFA-TOUCH RESTRICTION ─────────────────
+
+  /// Preview: active Alfa/Touch brands and which ones still lack a rule.
+  Future<Map<String, dynamic>> getInputRuleRestrictPlan() {
+    final url = Uri.parse('${AppEnv.onlineBase}input-rules/restrict-active/');
+    return _sendJsonMap(url, method: 'GET', auth: true);
+  }
+
+  /// Tags the given brands; the server re-checks each one against its plan.
+  Future<Map<String, dynamic>> applyInputRuleRestrict(List<int> brandIds) {
+    final url = Uri.parse('${AppEnv.onlineBase}input-rules/restrict-active/');
+    return _sendJsonMap(
+      url,
+      method: 'POST',
+      auth: true,
+      body: <String, dynamic>{'brand_ids': brandIds},
+    );
+  }
+
   // ───────────────── ONLINE / USER BRAND PROFIT ─────────────────
 
   Future<Map<String, dynamic>> getUserBrandProfitFilters({
