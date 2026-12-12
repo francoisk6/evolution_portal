@@ -1560,6 +1560,47 @@ class ApiService {
     throw Exception('Unexpected purchase response shape.');
   }
 
+  /// POST /api/account/online-purchase/cooldown/
+  ///
+  /// Seconds left before this brand's sector may be bought again with these
+  /// params (the provider refuses a second order for the same ID inside its
+  /// window). Drives the Buy-button countdown. Advisory: any failure (old
+  /// server without the endpoint, network) returns 0; the purchase POST still
+  /// refuses on the server.
+  Future<int> postOnlinePurchaseCooldown({
+    required int brandId,
+    required Map<String, String> params,
+  }) async {
+    try {
+      await _ensureTokenLoaded();
+      if (_token == null || _token!.isEmpty) return 0;
+
+      final url = Uri.parse('${AppEnv.base}account/online-purchase/cooldown/');
+      final res = await http.post(
+        url,
+        headers: _jsonHeaders(auth: true),
+        body: jsonEncode({'brand_id': brandId, 'params': params}),
+      );
+      if (res.statusCode != 200) return 0;
+
+      final decoded = jsonDecode(_bodyText(res));
+      if (decoded is! Map) return 0;
+      final data = decoded['data'];
+      if (data is! Map) return 0;
+      return retryAfterSeconds(data);
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  /// `retry_after_seconds` from a response body (purchase refusal or the
+  /// cooldown probe), 0 when absent.
+  static int retryAfterSeconds(Map? body) {
+    final v = body?['retry_after_seconds'];
+    final n = v is num ? v.toInt() : int.tryParse('${v ?? ''}') ?? 0;
+    return n > 0 ? n : 0;
+  }
+
   /// POST /api/account/online-purchase/validity-check/
   ///
   /// The purchase page's "Validate" button: checks the player/account ID with

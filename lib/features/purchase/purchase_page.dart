@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -76,6 +77,18 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
   // (e.g. "Name check not configured"): buying is allowed, shown in amber.
   bool _validityChecked = true;
   String? _validityMessage;
+
+  // Sector cooldown (wait_for_same_purchase_in_seconds): the provider refuses
+  // a second order for the same ID inside its window, so the server holds Buy
+  // back until it has passed and the button counts down. The countdown belongs
+  // to the values fingerprinted in _cooldownKey: other values unlock Buy.
+  String? _cooldownKey;
+  DateTime? _cooldownUntil;
+  String? _cooldownProbedKey;
+  Timer? _cooldownTicker;
+  Timer? _cooldownDebounce;
+  int _cooldownSeq = 0;
+
   String? _error;
   bool _showPriceDetails = true;
 
@@ -222,6 +235,8 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
   @override
   void dispose() {
     _persistPurchaseFlow();
+    _cooldownTicker?.cancel();
+    _cooldownDebounce?.cancel();
     _pageScrollController.dispose();
     _qtyFocus.dispose();
     _pinCtl.dispose();
@@ -1139,6 +1154,8 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
       }
 
       _syncParamControllers(data);
+      // Restored / prefilled / "Buy again" values: ask now, not on a keystroke.
+      _scheduleCooldownProbe(force: true);
 
       // Pricing: derive unit cost + apply profit percentages.
       _syncDisplayedPricingControllers(data, originalQtyOverride: _quantity);
@@ -1171,6 +1188,7 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
 
   Future<void> _submit({bool goHomeAfterSuccess = false}) async {
     if (_posting) return;
+    if (_cooldownLeft > 0) return; // Buy shows the countdown
 
     // Superusers and staff may browse brands/prices but must not purchase.
     if (ref.read(sessionProvider).isAdmin) {
@@ -1384,12 +1402,119 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
       }
     } catch (e) {
       if (!mounted) return;
+      _startCooldownFromRefusal(e);
       _snack(e.toString(), error: true);
     } finally {
       if (mounted) {
         setState(() => _posting = false);
       }
     }
+  }
+
+  // ───────────────────── same-purchase cooldown ─────────────────────
+
+  /// Brand + every entered param, or null while one is still empty (the
+  /// server only matches complete inputs).
+  String? _currentCooldownKey() {
+    final data = _order;
+    if (data == null || data.params.isEmpty) return null;
+    final values = <String>[];
+    for (final p in data.params) {
+      final v = (_paramCtrls[p]?.text ?? '').trim();
+      if (v.isEmpty) return null;
+      values.add(v);
+    }
+    return '${data.brand.id}|${values.join('\u0001')}';
+  }
+
+  /// Seconds left before the CURRENT values may be bought again.
+  int get _cooldownLeft {
+    final until = _cooldownUntil;
+    if (until == null || _cooldownKey == null) return 0;
+    if (_cooldownKey != _currentCooldownKey()) return 0;
+    final ms = until.difference(DateTime.now()).inMilliseconds;
+    return ms <= 0 ? 0 : (ms / 1000).ceil();
+  }
+
+  String _cooldownText(int seconds) =>
+      '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+
+  void _startCooldown(String key, int seconds) {
+    if (!mounted || seconds <= 0) return;
+    _cooldownTicker?.cancel();
+    setState(() {
+      _cooldownKey = key;
+      _cooldownUntil = DateTime.now().add(Duration(seconds: seconds));
+    });
+    _cooldownTicker = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) {
+        t.cancel();
+        return;
+      }
+      final until = _cooldownUntil;
+      if (until == null || !DateTime.now().isBefore(until)) {
+        t.cancel();
+        _cooldownTicker = null;
+        setState(() {
+          _cooldownKey = null;
+          _cooldownUntil = null;
+          // Over: a later return to these values asks the server again.
+          _cooldownProbedKey = null;
+        });
+        return;
+      }
+      setState(() {});
+    });
+  }
+
+  /// The purchase POST was refused for the cooldown: count down from the
+  /// server's figure. Only when the error is that response (lastEnvelope is
+  /// the latest request's, which may not be this purchase).
+  void _startCooldownFromRefusal(Object error) {
+    final body = ApiService.instance.lastEnvelope?.body;
+    final wait = ApiService.retryAfterSeconds(body);
+    final message = (body?['message'] ?? '').toString().trim();
+    final key = _currentCooldownKey();
+    if (wait <= 0 || key == null || message.isEmpty) return;
+    if (!error.toString().contains(message)) return;
+    _cooldownProbedKey = key;
+    _startCooldown(key, wait);
+  }
+
+  /// Ask the server, once per distinct set of values (debounced while
+  /// typing), whether these values are still inside the sector's window.
+  void _scheduleCooldownProbe({bool force = false}) {
+    final key = _currentCooldownKey();
+    if (key == null) {
+      _cooldownDebounce?.cancel();
+      return;
+    }
+    if (!force && key == _cooldownProbedKey) return;
+    // Staff and superusers cannot buy: nothing to count down.
+    if (ref.read(sessionProvider).isAdmin) return;
+    _cooldownDebounce?.cancel();
+    _cooldownDebounce = Timer(
+      const Duration(milliseconds: 400),
+      () => _probeCooldown(key),
+    );
+  }
+
+  Future<void> _probeCooldown(String key) async {
+    final data = _order;
+    if (!mounted || data == null || key != _currentCooldownKey()) return;
+    _cooldownProbedKey = key;
+    final seq = ++_cooldownSeq;
+    final params = <String, String>{
+      for (final p in data.params) p: (_paramCtrls[p]?.text ?? '').trim(),
+    };
+    final left = await ApiService.instance.postOnlinePurchaseCooldown(
+      brandId: data.brand.id,
+      params: params,
+    );
+    if (!mounted || seq != _cooldownSeq || key != _currentCooldownKey()) {
+      return;
+    }
+    if (left > 0) _startCooldown(key, left);
   }
 
   // Text colours follow the theme (were fixed greys).
@@ -2407,7 +2532,9 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
         _order != null &&
         !purchaseDenied &&
         _missingField(_order!) == null &&
-        _validityPassed(_order!);
+        _validityPassed(_order!) &&
+        _cooldownLeft == 0;
+    final cooldownLeft = _cooldownLeft;
 
     // Prefer returning to the exact previous location (brands tab + query params)
     // rather than a hard-coded route that may require path params.
@@ -2419,7 +2546,8 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
           // V2 buys from its own "Buy now" button; V1 has no other button.
           showNext: !AppColors.of(context).isV2,
           nextEnabled: nextEnabled,
-          nextLabel: 'Buy',
+          nextLabel:
+              cooldownLeft > 0 ? 'Wait ${_cooldownText(cooldownLeft)}' : 'Buy',
           onNext: nextEnabled ? () => _submit(goHomeAfterSuccess: true) : null,
         ),
         child: GridScrollContainer(
@@ -2670,7 +2798,8 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
       _order != null &&
       !ref.read(sessionProvider).isAdmin &&
       _missingField(_order!) == null &&
-      _validityPassed(_order!);
+      _validityPassed(_order!) &&
+      _cooldownLeft == 0;
 
   /// First thing still needed before buying (a required field's label or
   /// the quantity), or null when the form is complete. Same checks _submit
@@ -2702,9 +2831,13 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
     }
     final data = _order;
     if (data == null || !mounted) return;
+    _scheduleCooldownProbe();
     final complete = _missingField(data) == null;
     if (complete != _formComplete) {
       setState(() => _formComplete = complete);
+    } else if (_cooldownTicker != null) {
+      // Editing the ID away from a counting-down one unlocks Buy at once.
+      setState(() {});
     }
   }
 
@@ -2866,6 +2999,7 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
         dealerText != '—' &&
         ref.watch(sessionProvider).showDealerPrice;
     final canBuy = _canBuy;
+    final cooldownLeft = _cooldownLeft;
     final missing = _missingField(data);
     final needsValidate = !_validityPassed(data);
 
@@ -2953,8 +3087,16 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
                     width: 18,
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.shopping_bag_outlined, size: 20),
-            label: Text(_posting ? 'Buying…' : 'Buy now'),
+                : Icon(
+                    cooldownLeft > 0
+                        ? Icons.hourglass_bottom_rounded
+                        : Icons.shopping_bag_outlined,
+                    size: 20),
+            label: Text(_posting
+                ? 'Buying…'
+                : cooldownLeft > 0
+                    ? 'Wait ${_cooldownText(cooldownLeft)}'
+                    : 'Buy now'),
           ),
           if (missing != null && !_posting)
             Padding(
