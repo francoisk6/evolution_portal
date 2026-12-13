@@ -33,19 +33,43 @@ class PendingOrder {
   /// past the usual tracking age while the server still lists it.
   final bool pinned;
 
+  /// A by-email order: an admin completes it by hand, maybe hours later, so
+  /// it is followed until it finishes instead of being dropped after
+  /// [PendingOrdersNotifier._maxTracked].
+  final bool byEmail;
+
   const PendingOrder({
     required this.id,
     required this.status,
     required this.label,
     required this.trackedAt,
     this.pinned = false,
+    this.byEmail = false,
   });
 
   PendingOrder withStatus(String s) => PendingOrder(
-      id: id, status: s, label: label, trackedAt: trackedAt, pinned: pinned);
+      id: id,
+      status: s,
+      label: label,
+      trackedAt: trackedAt,
+      pinned: pinned,
+      byEmail: byEmail);
 
   PendingOrder withPinned(bool p) => PendingOrder(
-      id: id, status: status, label: label, trackedAt: trackedAt, pinned: p);
+      id: id,
+      status: status,
+      label: label,
+      trackedAt: trackedAt,
+      pinned: p,
+      byEmail: byEmail);
+
+  PendingOrder withByEmail() => PendingOrder(
+      id: id,
+      status: status,
+      label: label,
+      trackedAt: trackedAt,
+      pinned: pinned,
+      byEmail: true);
 }
 
 class SettledOrder {
@@ -84,7 +108,8 @@ class PendingOrdersState {
 /// the Transactions page loads. While any are tracked, their status is
 /// re-read through the light status endpoint (ids only, pure DB read):
 /// every 10 s for the first 5 minutes, then every 30 s, and nothing at all
-/// once none are pending. Finished orders patch the Transactions list in
+/// once none are pending. By-email orders are followed until they finish
+/// (an admin may take hours), and picked up when up to 7 days old. Finished orders patch the Transactions list in
 /// place and are reported once through [PendingOrdersState.lastSettled].
 class PendingOrdersNotifier extends StateNotifier<PendingOrdersState> {
   PendingOrdersNotifier(this._ref) : super(const PendingOrdersState()) {
@@ -105,15 +130,29 @@ class PendingOrdersNotifier extends StateNotifier<PendingOrdersState> {
   /// Rows older than this are not picked up (long-stuck rows would poll
   /// forever); tracked orders are dropped after [_maxTracked].
   static const _maxRowAge = Duration(hours: 24);
+  static const _maxByEmailRowAge = Duration(days: 7);
   static const _maxTracked = Duration(hours: 2);
 
-  void track(int id, String status, {String label = '', DateTime? placedAt}) {
+  void track(int id, String status,
+      {String label = '', DateTime? placedAt, bool byEmail = false}) {
     if (!mounted || id <= 0 || !isInProgressStatus(status)) return;
     if (placedAt != null &&
-        DateTime.now().difference(placedAt.toLocal()) > _maxRowAge) {
+        DateTime.now().difference(placedAt.toLocal()) >
+            (byEmail ? _maxByEmailRowAge : _maxRowAge)) {
       return;
     }
-    if (state.orders.containsKey(id)) return;
+    final cur = state.orders[id];
+    if (cur != null) {
+      // Already followed (e.g. from the purchase reply, before the list
+      // said it is by-email): just mark it so it isn't dropped.
+      if (!byEmail || cur.byEmail) return;
+      state = PendingOrdersState(
+        orders: {...state.orders, id: cur.withByEmail()},
+        lastSettled: state.lastSettled,
+        settledSeq: state.settledSeq,
+      );
+      return;
+    }
     state = PendingOrdersState(
       orders: {
         ...state.orders,
@@ -122,6 +161,7 @@ class PendingOrdersNotifier extends StateNotifier<PendingOrdersState> {
           status: status,
           label: label.trim(),
           trackedAt: DateTime.now(),
+          byEmail: byEmail,
         ),
       },
       lastSettled: state.lastSettled,
@@ -213,7 +253,9 @@ class PendingOrdersNotifier extends StateNotifier<PendingOrdersState> {
           next.remove(id);
         } else if (isInProgressStatus(s)) {
           next[id] = o.withStatus(s);
-          if (!o.pinned && now.difference(o.trackedAt) > _maxTracked) {
+          if (!o.pinned &&
+              !o.byEmail &&
+              now.difference(o.trackedAt) > _maxTracked) {
             next.remove(id);
           }
         } else {

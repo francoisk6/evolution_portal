@@ -568,6 +568,10 @@ class TransactionListItem {
   /// Why a failed row failed (note Message, short); null otherwise.
   final String? failureReason;
 
+  /// A by-email order (an admin completes it by hand, maybe hours later).
+  /// False on an older backend that doesn't send it.
+  final bool byEmail;
+
   const TransactionListItem({
     required this.id,
     required this.ts,
@@ -582,6 +586,7 @@ class TransactionListItem {
     required this.ui,
     this.reconciliation,
     this.failureReason,
+    this.byEmail = false,
   });
 
   /// Same row with a new status (light status refresh); everything else kept.
@@ -600,6 +605,7 @@ class TransactionListItem {
       ui: ui,
       reconciliation: reconciliation,
       failureReason: failureReason,
+      byEmail: byEmail,
     );
   }
 
@@ -658,6 +664,7 @@ class TransactionListItem {
       ui: uiMap.isEmpty ? null : TxUi.fromJson(uiMap),
       reconciliation: TxReconciliation.fromJsonOrNull(m['reconciliation']),
       failureReason: _asCleanString(m['failure_reason']),
+      byEmail: m['by_email'] == true,
     );
   }
 }

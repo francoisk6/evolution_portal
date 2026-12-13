@@ -47,7 +47,8 @@ class RecentActivityNotifier
         final number = e.client.number.trim();
         tracker.track(e.id, e.status,
             label: number.isNotEmpty ? number : e.context.brandLabel,
-            placedAt: e.ts);
+            placedAt: e.ts,
+            byEmail: e.byEmail);
       }
     } catch (_) {
       // Keep what was shown.

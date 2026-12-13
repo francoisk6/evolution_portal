@@ -496,6 +496,7 @@ class _TransactionHistoryPageState
         e.status,
         label: number.isNotEmpty ? number : e.context.brandLabel,
         placedAt: e.ts,
+        byEmail: e.byEmail,
       );
     }
   }

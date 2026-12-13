@@ -1357,6 +1357,7 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
               placed.id,
               placed.status,
               label: placed.clientnumber,
+              byEmail: data.brand.byEmail,
             );
       }
 
