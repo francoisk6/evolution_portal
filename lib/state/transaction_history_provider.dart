@@ -221,6 +221,93 @@ class TransactionHistoryNotifier extends StateNotifier<TransactionHistoryState> 
     if (changed) state = state.copyWith(items: next);
   }
 
+  bool _liveBusy = false;
+
+  /// True when the selected period ends today or later (or is open), so new
+  /// orders can still land in it. Older periods never need a live reload.
+  bool get periodIncludesToday {
+    final to = state.filters.to;
+    if (to == null) return true;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return !DateTime(to.year, to.month, to.day).isBefore(today);
+  }
+
+  /// Quiet reload for the live grid: fetches page 1 with the current filters
+  /// and folds it into what is shown - new orders go on top, rows already
+  /// shown are replaced, pages loaded further down and the scroll position
+  /// stay. The totals are refreshed too. No spinner: errors are swallowed and
+  /// the next round tries again. Skipped while any other load is running.
+  Future<void> liveRefresh() async {
+    if (!mounted || _liveBusy || state.loading) return;
+    _liveBusy = true;
+    final filtersAtStart = state.filters;
+    try {
+      final now = DateTime.now();
+      final f = state.filters;
+      final df = f.from ?? now.subtract(const Duration(days: 1));
+      final dt = f.to ?? now;
+      final resp = await TransactionService.instance.list(
+        dateFrom: _ymd(df),
+        dateTo: _ymd(dt),
+        limit: f.limit,
+        includeSummary: true,
+        includeFilters: false,
+        includeBalance: false,
+        currency: (f.currency?.trim().isEmpty ?? true) ? null : f.currency,
+        status: (f.status?.trim().isEmpty ?? true) ? null : f.status,
+        statusGroup: f.statusGroup,
+        q: (f.q?.trim().isEmpty ?? true) ? null : f.q,
+        userId: f.userId,
+        sectorId: f.sectorId,
+        categoryId: f.categoryId,
+        productId: f.productId,
+        brandId: f.brandId,
+        brandNotNull: f.brandNotNull,
+      );
+      // Filters changed or a normal load started meanwhile: that load wins.
+      if (!mounted ||
+          state.loading ||
+          !identical(state.filters, filtersAtStart)) {
+        return;
+      }
+
+      final cur = state.items;
+      if (cur.isEmpty) {
+        state = state.copyWith(
+          meta: resp.meta,
+          summary: resp.summary ?? state.summary,
+          items: _mergeItems(const [], resp.items),
+          hasMore: resp.meta.hasMore,
+          cursor: resp.meta.nextCursor,
+        );
+        return;
+      }
+
+      final shown = {for (final e in cur) e.id};
+      final fresh = {for (final e in resp.items) e.id: e};
+      final added = resp.items.where((e) => !shown.contains(e.id)).toList();
+      var replaced = false;
+      final kept = cur.map((e) {
+        final n = fresh[e.id];
+        if (n == null) return e;
+        replaced = true;
+        return n;
+      }).toList();
+
+      // Keep the cursor: rows below page 1 are unchanged, so "load more"
+      // still continues from the last row already shown.
+      state = state.copyWith(
+        summary: resp.summary ?? state.summary,
+        items: (added.isEmpty && !replaced) ? cur : [...added, ...kept],
+      );
+    } catch (_) {
+      // Offline or a server hiccup: keep what is shown.
+    } finally {
+      _liveBusy = false;
+    }
+  }
+
   Future<void> fetchMore() async {
     if (!state.hasMore || state.isLoadingMore || state.isInitialLoading) return;
     await fetch(reset: false);

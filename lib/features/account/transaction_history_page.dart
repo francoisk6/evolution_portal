@@ -461,6 +461,26 @@ class _TransactionHistoryPageState
     Future.microtask(
         () => ref.read(transactionHistoryProvider.notifier).refresh());
     _loadV2GridPref();
+    _liveTimer = Timer.periodic(_liveEvery, (_) => _liveTick());
+  }
+
+  /// Every user: the grid keeps itself current while on screen - every 30 s,
+  /// when a followed order finishes, and when a new order is bought - so new
+  /// orders and status changes show without a manual Refresh. Totals follow.
+  /// Only for periods that include today, and paused while another page is
+  /// on top.
+  static const _liveEvery = Duration(seconds: 30);
+  Timer? _liveTimer;
+
+  bool get _liveAllowed {
+    if (!mounted) return false;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
+    return ref.read(transactionHistoryProvider.notifier).periodIncludesToday;
+  }
+
+  void _liveTick() {
+    if (!_liveAllowed) return;
+    ref.read(transactionHistoryProvider.notifier).liveRefresh();
   }
 
   // Rows still in progress (wait / pending / initiated) are handed to the
@@ -482,6 +502,7 @@ class _TransactionHistoryPageState
 
   @override
   void dispose() {
+    _liveTimer?.cancel();
     _vCardsCtl.dispose();
     _vGridCtl.dispose();
     _hSummaryCtl.dispose();
@@ -1268,6 +1289,26 @@ class _TransactionHistoryPageState
       if (prev == null) return;
       if (next == prev) return;
       ref.read(transactionHistoryProvider.notifier).refresh();
+    });
+    // A followed order finished (the green / red toast) - reload so
+    // the totals and any new rows follow, not just the status cell.
+    ref.listen<int>(pendingOrdersProvider.select((s) => s.settledSeq),
+        (prev, next) {
+      if (prev == null || next == prev) return;
+      if (_liveAllowed) {
+        ref.read(transactionHistoryProvider.notifier).liveRefresh();
+      }
+    });
+    // A new order is being followed that the grid doesn't show yet
+    // (just bought) - pull it in.
+    ref.listen<PendingOrdersState>(pendingOrdersProvider, (prev, next) {
+      if (prev == null || !_liveAllowed) return;
+      final shown = {
+        for (final e in ref.read(transactionHistoryProvider).items) e.id
+      };
+      final isNew = next.orders.keys
+          .any((id) => !prev.orders.containsKey(id) && !shown.contains(id));
+      if (isNew) ref.read(transactionHistoryProvider.notifier).liveRefresh();
     });
     ref.listen<TransactionHistoryState>(transactionHistoryProvider,
         (prev, next) {
