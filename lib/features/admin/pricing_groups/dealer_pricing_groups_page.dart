@@ -11,6 +11,8 @@ import 'pricing_overview_grid.dart';
 import 'pricing_rule_grid.dart';
 import '../../../app/app_theme.dart';
 
+enum _DealerFilter { all, active, inactive }
+
 /// Admin › Dealer pricing groups: pick a dealer.
 class DealerPricingListPage extends ConsumerStatefulWidget {
   const DealerPricingListPage({super.key});
@@ -22,6 +24,7 @@ class DealerPricingListPage extends ConsumerStatefulWidget {
 class _DealerPricingListPageState extends ConsumerState<DealerPricingListPage> {
   final _searchCtl = TextEditingController();
   List<PricingDealer>? _dealers;
+  _DealerFilter _filter = _DealerFilter.all;
   bool _loading = false;
   String? _error;
   Timer? _debounce;
@@ -69,7 +72,10 @@ class _DealerPricingListPageState extends ConsumerState<DealerPricingListPage> {
     if (!session.isAdmin) {
       return const SafeArea(child: Center(child: Text('Pricing groups are for admin users only.')));
     }
-    final dealers = _dealers ?? const <PricingDealer>[];
+    final dealers = [
+      for (final d in _dealers ?? const <PricingDealer>[])
+        if (_filter == _DealerFilter.all || d.isActiveUser == (_filter == _DealerFilter.active)) d,
+    ];
     return SafeArea(
       child: RefreshIndicator(
         onRefresh: _load,
@@ -94,18 +100,39 @@ class _DealerPricingListPageState extends ConsumerState<DealerPricingListPage> {
               Text('Pick a dealer to turn groups on or off and choose Only / Except items.',
                   style: TextStyle(fontSize: 12.5, color: AppColors.of(context).muted)),
               const SizedBox(height: 12),
-              TextField(
-                controller: _searchCtl,
-                onChanged: (_) {
-                  _debounce?.cancel();
-                  _debounce = Timer(const Duration(milliseconds: 350), _load);
-                },
-                decoration: const InputDecoration(
-                  isDense: true,
-                  prefixIcon: Icon(Icons.search),
-                  hintText: 'Search dealer by username or name',
-                  border: OutlineInputBorder(),
-                ),
+              Row(
+                children: [
+                  SizedBox(
+                    width: 130,
+                    child: DropdownButtonFormField<_DealerFilter>(
+                      initialValue: _filter,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Show', border: OutlineInputBorder(), isDense: true),
+                      items: const [
+                        DropdownMenuItem(value: _DealerFilter.all, child: Text('All')),
+                        DropdownMenuItem(value: _DealerFilter.active, child: Text('Active')),
+                        DropdownMenuItem(value: _DealerFilter.inactive, child: Text('Inactive')),
+                      ],
+                      onChanged: (v) => setState(() => _filter = v ?? _DealerFilter.all),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      controller: _searchCtl,
+                      onChanged: (_) {
+                        _debounce?.cancel();
+                        _debounce = Timer(const Duration(milliseconds: 350), _load);
+                      },
+                      decoration: const InputDecoration(
+                        isDense: true,
+                        prefixIcon: Icon(Icons.search),
+                        hintText: 'Search dealer by username or name',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 12),
               if (_loading && _dealers == null) const LinearProgressIndicator(),
@@ -120,7 +147,10 @@ class _DealerPricingListPageState extends ConsumerState<DealerPricingListPage> {
               if (_dealers != null && dealers.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 32),
-                  child: Center(child: Text('No dealers found.', style: TextStyle(color: AppColors.of(context).muted))),
+                  child: Center(child: Text(
+                    _filter == _DealerFilter.all ? 'No dealers found.' : 'No ${_filter.name} dealers found.',
+                    style: TextStyle(color: AppColors.of(context).muted),
+                  )),
                 ),
               for (final d in dealers)
                 Card(
