@@ -135,6 +135,7 @@ class PricingDraftBook extends ChangeNotifier {
         categoryId: known?.categoryId ?? _parents[key]?.$1,
         productId: known?.productId ?? _parents[key]?.$2,
         editable: known?.editable ?? true,
+        active: known?.active ?? true,
       ));
     }
     out.sort((a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()));
@@ -145,7 +146,7 @@ class PricingDraftBook extends ChangeNotifier {
   final Map<String, (int?, int?)> _parents = {};
 
   void rememberRow(PricingItemKind kind, int id, String label, String subtitle,
-      {int? categoryId, int? productId}) {
+      {int? categoryId, int? productId, bool active = true}) {
     rememberLabel(kind, id, label);
     _parents[pricingDraftKey(kind, id)] = (categoryId, productId);
     final key = pricingDraftKey(kind, id);
@@ -157,6 +158,7 @@ class PricingDraftBook extends ChangeNotifier {
         subtitle: subtitle,
         categoryId: categoryId,
         productId: productId,
+        active: active,
       );
     }
   }
@@ -231,6 +233,7 @@ class _GridRow {
   final int? categoryId;
   final int? productId;
   final bool editable;
+  final bool active;
 
   const _GridRow({
     required this.kind,
@@ -240,6 +243,7 @@ class _GridRow {
     this.categoryId,
     this.productId,
     this.editable = true,
+    this.active = true,
   });
 
   String get key => '${kind.apiName}:${ids.join(',')}';
@@ -298,7 +302,7 @@ _GridRow _gridRowFrom(PricingDraftBook book, PricingItemKind kind, PricingGroupI
       : <int>[if (item.id != null) item.id!];
   for (final id in ids) {
     book.rememberRow(kind, id, item.label, item.subtitle,
-        categoryId: item.categoryId, productId: item.productId);
+        categoryId: item.categoryId, productId: item.productId, active: item.active);
   }
   return _GridRow(
     kind: kind,
@@ -307,6 +311,7 @@ _GridRow _gridRowFrom(PricingDraftBook book, PricingItemKind kind, PricingGroupI
     subtitle: item.subtitle,
     categoryId: item.categoryId,
     productId: item.productId,
+    active: item.active,
   );
 }
 
@@ -337,6 +342,9 @@ class _PricingItemGridState extends State<PricingItemGrid> {
   Timer? _debounce;
   late PricingItemKind _kind;
   _Show _show = _Show.all;
+
+  /// Only for the All tab: In group / Changed always list every item.
+  PricingItemStatus _status = PricingItemStatus.active;
 
   final List<_GridRow> _catalog = [];
   int _total = 0;
@@ -401,6 +409,7 @@ class _PricingItemGridState extends State<PricingItemGrid> {
         search: _search,
         limit: _pageSize,
         offset: _catalog.length,
+        status: _status,
       );
       if (!mounted || token != _token) return;
       setState(() {
@@ -439,6 +448,7 @@ class _PricingItemGridState extends State<PricingItemGrid> {
               categoryId: e.categoryId,
               productId: e.productId,
               editable: e.editable,
+              active: e.active,
             ))
         .toList();
   }
@@ -449,7 +459,8 @@ class _PricingItemGridState extends State<PricingItemGrid> {
     if (_show != _Show.all) return _rows;
     if (_catalog.length >= _total) return List<_GridRow>.from(_catalog);
     try {
-      final page = await PricingGroupService.instance.options(kind: _kind, search: _search, all: true);
+      final page = await PricingGroupService.instance
+          .options(kind: _kind, search: _search, all: true, status: _status);
       final rows = page.items.where(_isRow).map(_fromCatalog).toList();
       if (page.total > rows.length && mounted) {
         showPricingSnack(context,
@@ -512,6 +523,11 @@ class _PricingItemGridState extends State<PricingItemGrid> {
     final grey = AppColors.of(context).muted;
     final inGroup = book.count(_kind);
     final changed = book.changedCount(_kind);
+    // "Inactive" opens rows with everything inside: an inactive category can
+    // hold active products.
+    final childStatus = _show != _Show.all || _status == PricingItemStatus.active
+        ? PricingItemStatus.active
+        : PricingItemStatus.all;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -582,6 +598,26 @@ class _PricingItemGridState extends State<PricingItemGrid> {
                   if (s == _Show.all && _catalog.isEmpty) _reload();
                 },
               ),
+            if (_show == _Show.all)
+              PopupMenuButton<PricingItemStatus>(
+                tooltip: 'Filter by status',
+                initialValue: _status,
+                onSelected: (s) {
+                  if (s == _status) return;
+                  setState(() => _status = s);
+                  _reload();
+                },
+                itemBuilder: (_) => [
+                  for (final s in PricingItemStatus.values) PopupMenuItem(value: s, child: Text(s.title)),
+                ],
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text('Status: ${_status.title}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                    const Icon(Icons.arrow_drop_down, size: 18),
+                  ]),
+                ),
+              ),
             if (widget.editable && _matchingCount > 0)
               PopupMenuButton<String>(
                 tooltip: 'Change all matching rows',
@@ -625,7 +661,9 @@ class _PricingItemGridState extends State<PricingItemGrid> {
             child: Center(
               child: Text(
                 switch (_show) {
-                  _Show.all => 'No ${_kind.title.toLowerCase()} match.',
+                  _Show.all => _status == PricingItemStatus.all
+                      ? 'No ${_kind.title.toLowerCase()} match.'
+                      : 'No ${_status.name} ${_kind.title.toLowerCase()} match.',
                   _Show.inGroup => 'No ${_kind.title.toLowerCase()} in the group yet.',
                   _Show.changed => 'Nothing changed here yet.',
                 },
@@ -635,10 +673,12 @@ class _PricingItemGridState extends State<PricingItemGrid> {
           ),
         for (final r in rows)
           _ExpandableItem(
-            key: ValueKey(r.key),
+            // The status is in the key so an open row reloads its children.
+            key: ValueKey('${childStatus.name}:${r.key}'),
             row: r,
             book: book,
             editable: widget.editable,
+            childStatus: childStatus,
           ),
         if (_show == _Show.all && _catalog.length < _total)
           Padding(
@@ -666,8 +706,15 @@ class _ExpandableItem extends StatefulWidget {
   final _GridRow row;
   final PricingDraftBook book;
   final bool editable;
+  final PricingItemStatus childStatus;
 
-  const _ExpandableItem({super.key, required this.row, required this.book, required this.editable});
+  const _ExpandableItem({
+    super.key,
+    required this.row,
+    required this.book,
+    required this.editable,
+    required this.childStatus,
+  });
 
   @override
   State<_ExpandableItem> createState() => _ExpandableItemState();
@@ -709,6 +756,7 @@ class _ExpandableItemState extends State<_ExpandableItem> {
         offset: _children.length,
         categoryId: r.kind == PricingItemKind.category ? r.ids.first : null,
         productIds: r.kind == PricingItemKind.product ? r.ids : null,
+        status: widget.childStatus,
       );
       if (!mounted) return;
       setState(() {
@@ -758,7 +806,10 @@ class _ExpandableItemState extends State<_ExpandableItem> {
                 if (_loaded && _children.isEmpty && _error == null)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Text('No active ${childKind.title.toLowerCase()} inside.',
+                    child: Text(
+                        widget.childStatus == PricingItemStatus.active
+                            ? 'No active ${childKind.title.toLowerCase()} inside.'
+                            : 'No ${childKind.title.toLowerCase()} inside.',
                         style: TextStyle(fontSize: 12.5, color: grey)),
                   ),
                 for (final c in _children)
@@ -767,6 +818,7 @@ class _ExpandableItemState extends State<_ExpandableItem> {
                     row: c,
                     book: widget.book,
                     editable: widget.editable,
+                    childStatus: widget.childStatus,
                   ),
                 if (_children.length < _total)
                   Align(
@@ -935,7 +987,16 @@ class _ItemRowState extends State<_ItemRow> {
     final texts = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(r.label, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
+        if (r.active)
+          Text(r.label, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5))
+        else
+          Row(children: [
+            Flexible(
+              child: Text(r.label, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
+            ),
+            const SizedBox(width: 6),
+            PricingInfoChip('inactive', color: grey),
+          ]),
         if (r.subtitle.isNotEmpty)
           Text(r.subtitle, style: TextStyle(fontSize: 12, color: grey), overflow: TextOverflow.ellipsis),
         if (r.ids.length > 1)

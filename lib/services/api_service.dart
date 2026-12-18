@@ -2426,9 +2426,11 @@ class ApiService {
     bool all = false,
     int? categoryId,
     List<int>? productIds,
+    String status = 'active', // server default
   }) {
     final qp = <String, String>{
       'kind': kind,
+      if (status != 'active') 'status': status,
       if (all) 'all': '1' else 'limit': '$limit',
       if (offset > 0) 'offset': '$offset',
       if (categoryId != null) 'category_id': '$categoryId',

@@ -51,6 +51,9 @@ class PricingGroupItem {
   final int? categoryId;
   final int? productId;
 
+  /// The catalog row's own active flag (older servers do not send it).
+  final bool active;
+
   const PricingGroupItem({
     required this.id,
     required this.key,
@@ -59,6 +62,7 @@ class PricingGroupItem {
     this.productIds = const <int>[],
     this.categoryId,
     this.productId,
+    this.active = true,
   });
 
   factory PricingGroupItem.fromJson(Map<String, dynamic> j) {
@@ -74,6 +78,7 @@ class PricingGroupItem {
       productIds: ids,
       categoryId: _asIntOrNull(j['category_id']),
       productId: _asIntOrNull(j['product_id']),
+      active: j.containsKey('active') ? _asBool(j['active']) : true,
     );
   }
 
@@ -102,6 +107,17 @@ class PricingOptions {
 }
 
 enum PricingItemKind { category, product, brand }
+
+/// Which catalog rows the group editor lists, by their own active flag.
+enum PricingItemStatus { active, inactive, all }
+
+extension PricingItemStatusX on PricingItemStatus {
+  String get title => switch (this) {
+        PricingItemStatus.active => 'Active',
+        PricingItemStatus.inactive => 'Inactive',
+        PricingItemStatus.all => 'All',
+      };
+}
 
 extension PricingItemKindX on PricingItemKind {
   String get apiName => switch (this) {
@@ -137,6 +153,9 @@ class PricingGroupEntry {
   final String? sellingProfitPercentage;
   final bool editable;
 
+  /// The catalog row's own active flag (older servers do not send it).
+  final bool active;
+
   const PricingGroupEntry({
     required this.kind,
     required this.id,
@@ -148,6 +167,7 @@ class PricingGroupEntry {
     this.profitPercentage,
     this.sellingProfitPercentage,
     this.editable = true,
+    this.active = true,
   });
 
   static PricingGroupEntry? fromJson(Map<String, dynamic> j) {
@@ -164,6 +184,7 @@ class PricingGroupEntry {
       profitPercentage: _asStrOrNull(j['profit_percentage']),
       sellingProfitPercentage: _asStrOrNull(j['selling_profit_percentage']),
       editable: j.containsKey('editable') ? _asBool(j['editable']) : true,
+      active: j.containsKey('active') ? _asBool(j['active']) : true,
     );
   }
 }

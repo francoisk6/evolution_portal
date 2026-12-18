@@ -87,6 +87,7 @@ class PricingGroupService {
       (await _api.undoPricingGroupLog(logId))['message']?.toString() ?? 'Undone.';
 
   /// `all: true` returns every match (server cap 2000) for "Select all".
+  /// `status` is not used together with `withinGroup`.
   Future<PricingOptions> options({
     required PricingItemKind kind,
     String? search,
@@ -96,6 +97,7 @@ class PricingGroupService {
     int offset = 0,
     int? categoryId,
     List<int>? productIds,
+    PricingItemStatus status = PricingItemStatus.active,
   }) async {
     final m = await _api.getPricingGroupOptions(
       kind: kind.apiName,
@@ -106,6 +108,7 @@ class PricingGroupService {
       offset: offset,
       categoryId: categoryId,
       productIds: productIds,
+      status: status.name,
     );
     return PricingOptions.fromJson(m);
   }
