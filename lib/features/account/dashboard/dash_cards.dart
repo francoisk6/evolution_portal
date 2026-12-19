@@ -527,10 +527,17 @@ class DashHealth extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = v.d;
     final all = d.completed + d.inProgress + d.failed;
+    final settled = d.failedReconciled;
+    const red = Color(0xFFDC3C3D);
     final parts = [
       ('Completed', d.completed, s.blue),
       ('In progress', d.inProgress, const Color(0xFFFBB315)),
-      ('Failed', d.failed, const Color(0xFFDC3C3D)),
+      if (settled == null)
+        ('Failed', d.failed, red)
+      else ...[
+        ('Failed, reconciled', settled, s.prev),
+        ('Failed, not reconciled', math.max(0, d.failed - settled), red),
+      ],
     ];
     Widget row(Widget left, String right, {bool rule = true}) => Container(
           padding: const EdgeInsets.symmetric(vertical: 9),

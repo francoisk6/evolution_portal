@@ -107,6 +107,9 @@ class DashboardOverview {
   final int inProgress;
   final int failed;
 
+  /// How many of [failed] were reconciled; null when the server does not say.
+  final int? failedReconciled;
+
   const DashboardOverview({
     required this.currency,
     required this.from,
@@ -141,6 +144,7 @@ class DashboardOverview {
     required this.completed,
     required this.inProgress,
     required this.failed,
+    this.failedReconciled,
   });
 
   factory DashboardOverview.fromJson(Map<String, dynamic> json) {
@@ -211,6 +215,9 @@ class DashboardOverview {
       completed: _int(health['completed']),
       inProgress: _int(health['in_progress']),
       failed: _int(health['failed']),
+      failedReconciled: health['failed_reconciled'] == null
+          ? null
+          : _int(health['failed_reconciled']),
     );
   }
 }
