@@ -1,170 +1,191 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../data/models/dashboard_aggregates.dart';
-import '../services/dashboard_service.dart';
+import '../data/models/dashboard_overview.dart';
+import '../services/api_service.dart';
 import 'currency_provider.dart';
 
-/// Special filter value: request no currency filter (all currencies).
-///
-/// The dashboard default uses this value so the first load shows all currencies.
-/// If [DashboardFilters.currency] is null/empty, the request uses the app-selected
-/// currency instead.
-const String kDashboardCurrencyAll = '__ALL__';
+enum DashPeriod { day, month, sixMonths, yearToDate, custom }
 
-class DashboardFilters {
-  final DateTime? from;
-  final DateTime? to;
+class DashFilters {
+  final DashPeriod period;
+
+  /// Days back from today (daily) / months back from this month (monthly).
+  final int dayOffset;
+  final int monthOffset;
+  final DateTime? customFrom;
+  final DateTime? customTo;
+  final String? group;
+  final int? dealerId;
+
+  /// Null follows the currency selected in the app.
   final String? currency;
-  final String? status;
-  final int top;
-  // Superuser-only filters
-  final int? userId;
-  final String? userIds; // comma-separated
 
-  const DashboardFilters({
-    this.from,
-    this.to,
-    this.currency = kDashboardCurrencyAll,
-    this.status,
-    this.top = 10,
-    this.userId,
-    this.userIds,
+  const DashFilters({
+    this.period = DashPeriod.month,
+    this.dayOffset = 0,
+    this.monthOffset = 0,
+    this.customFrom,
+    this.customTo,
+    this.group,
+    this.dealerId,
+    this.currency,
   });
 
-  DashboardFilters copyWith({
-    DateTime? from,
-    DateTime? to,
+  DashFilters copyWith({
+    DashPeriod? period,
+    int? dayOffset,
+    int? monthOffset,
+    DateTime? customFrom,
+    DateTime? customTo,
+    String? Function()? group,
+    int? Function()? dealerId,
     String? currency,
-    String? status,
-    int? top,
-    int? userId,
-    String? userIds,
-    bool clearDateFrom = false,
-    bool clearDateTo = false,
-    bool clearCurrency = false,
-    bool clearStatus = false,
-    bool clearUser = false,
-  }) {
-    return DashboardFilters(
-      from: clearDateFrom ? null : (from ?? this.from),
-      to: clearDateTo ? null : (to ?? this.to),
-      currency: clearCurrency ? null : (currency ?? this.currency),
-      status: clearStatus ? null : (status ?? this.status),
-      top: top ?? this.top,
-      userId: clearUser ? null : (userId ?? this.userId),
-      userIds: clearUser ? null : (userIds ?? this.userIds),
-    );
+  }) =>
+      DashFilters(
+        period: period ?? this.period,
+        dayOffset: dayOffset ?? this.dayOffset,
+        monthOffset: monthOffset ?? this.monthOffset,
+        customFrom: customFrom ?? this.customFrom,
+        customTo: customTo ?? this.customTo,
+        group: group == null ? this.group : group(),
+        dealerId: dealerId == null ? this.dealerId : dealerId(),
+        currency: currency ?? this.currency,
+      );
+
+  /// First day, last day, and the last day drawn on the main chart.
+  (DateTime, DateTime, DateTime) range() {
+    final n = DateTime.now();
+    final today = DateTime(n.year, n.month, n.day);
+    switch (period) {
+      case DashPeriod.day:
+        final d = DateTime(n.year, n.month, n.day - dayOffset);
+        return (d, d, d);
+      case DashPeriod.month:
+        final a = DateTime(n.year, n.month - monthOffset, 1);
+        final end = DateTime(a.year, a.month + 1, 0);
+        return (a, end.isAfter(today) ? today : end, end);
+      case DashPeriod.sixMonths:
+        // Same day six months ago, kept inside its month (31 Aug -> 28 Feb).
+        final last = DateTime(n.year, n.month - 5, 0);
+        final day = n.day > last.day ? last.day : n.day;
+        return (DateTime(last.year, last.month, day + 1), today, today);
+      case DashPeriod.yearToDate:
+        return (DateTime(n.year, 1, 1), today, today);
+      case DashPeriod.custom:
+        final b = customTo ?? today;
+        return (customFrom ?? DateTime(b.year, b.month, b.day - 29), b, b);
+    }
   }
 }
 
 class DashboardState {
-  final DashboardMeta? meta;
-  final DashboardData? data;
+  final DashFilters filters;
+  final DashboardOverview? data;
   final bool loading;
   final String? error;
-  final DashboardFilters filters;
+  final List<DashChart> charts;
 
   const DashboardState({
-    this.meta,
+    this.filters = const DashFilters(),
     this.data,
     this.loading = false,
     this.error,
-    this.filters = const DashboardFilters(),
+    this.charts = const [],
   });
 
   DashboardState copyWith({
-    DashboardMeta? meta,
-    DashboardData? data,
+    DashFilters? filters,
+    DashboardOverview? data,
     bool? loading,
-    String? error,
-    DashboardFilters? filters,
-    bool clearError = false,
-  }) {
-    return DashboardState(
-      meta: meta ?? this.meta,
-      data: data ?? this.data,
-      loading: loading ?? this.loading,
-      error: clearError ? null : (error ?? this.error),
-      filters: filters ?? this.filters,
-    );
-  }
+    String? Function()? error,
+    List<DashChart>? charts,
+  }) =>
+      DashboardState(
+        filters: filters ?? this.filters,
+        data: data ?? this.data,
+        loading: loading ?? this.loading,
+        error: error == null ? this.error : error(),
+        charts: charts ?? this.charts,
+      );
 }
+
+String _ymd(DateTime d) => '${d.year.toString().padLeft(4, '0')}-'
+    '${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
 class DashboardNotifier extends StateNotifier<DashboardState> {
   final Ref ref;
   DashboardNotifier(this.ref) : super(const DashboardState());
 
-  static String _ymd(DateTime d) {
-    final y = d.year.toString().padLeft(4, '0');
-    final m = d.month.toString().padLeft(2, '0');
-    final da = d.day.toString().padLeft(2, '0');
-    return '$y-$m-$da';
-  }
+  /// Only the newest request may update the page: filters can change while an
+  /// older one is still on its way.
+  int _request = 0;
 
-  void setFilters(DashboardFilters f) {
+  Future<void> open() => Future.wait([refresh(), loadCharts()]);
+
+  void setFilters(DashFilters f) {
     state = state.copyWith(filters: f);
+    refresh();
   }
 
-  Future<void> refresh() async => fetch();
-
-  Future<void> fetch() async {
-    if (state.loading) return;
-    state = state.copyWith(loading: true, clearError: true);
+  Future<void> refresh() async {
+    final mine = ++_request;
+    final f = state.filters;
+    final (from, to, chartTo) = f.range();
+    state = state.copyWith(loading: true, error: () => null);
     try {
-      final now = DateTime.now();
-
-      // Default to last 30 days if not provided.
-      final df = state.filters.from ?? now.subtract(const Duration(days: 30));
-      final dt = state.filters.to ?? now;
-
-      // Dashboard default uses all currencies; null/empty keeps the app-selected currency mode.
-      final selectedCode = ref.read(currencyProvider).selected.code;
-      final rawCurrency = state.filters.currency;
-      final String? currency;
-      if (rawCurrency == null || rawCurrency.trim().isEmpty) {
-        currency = selectedCode;
-      } else if (rawCurrency.trim() == kDashboardCurrencyAll) {
-        currency = null; // no filter
-      } else {
-        currency = rawCurrency.trim().toUpperCase();
-      }
-
-      final status = (state.filters.status?.trim().isEmpty ?? true)
-          ? null
-          : state.filters.status!.trim();
-
-      final top = state.filters.top < 1
-          ? 1
-          : (state.filters.top > 50 ? 50 : state.filters.top);
-
-      final resp = await DashboardService.instance.get(
-        dateFrom: _ymd(df),
-        dateTo: _ymd(dt),
-        currency: currency,
-        reportCurrency: selectedCode,
-        status: status,
-        top: top,
-        userId: state.filters.userId,
-        userIds: (state.filters.userIds?.trim().isEmpty ?? true)
-            ? null
-            : state.filters.userIds!.trim(),
+      final json = await ApiService.instance.getDashboardOverview(
+        dateFrom: _ymd(from),
+        dateTo: _ymd(to),
+        chartTo: _ymd(chartTo),
+        reportCurrency: f.currency ?? ref.read(currencyProvider).selected.code,
+        group: f.group,
+        userId: f.dealerId,
       );
-
+      if (!mounted || mine != _request) return;
       state = state.copyWith(
-        meta: resp.meta,
-        data: resp.data,
-        loading: false,
-      );
+          data: DashboardOverview.fromJson(json), loading: false);
     } catch (e) {
+      if (!mounted || mine != _request) return;
       state = state.copyWith(
         loading: false,
-        error: e.toString(),
+        error: () => e.toString().replaceFirst('Exception: ', '').trim(),
       );
     }
   }
+
+  Future<void> loadCharts() async {
+    try {
+      final list = await ApiService.instance.getDashboardCharts();
+      if (!mounted) return;
+      state = state
+          .copyWith(charts: [for (final m in list) DashChart.fromJson(m)]);
+    } catch (_) {
+      // The page still works without saved charts; the main request reports
+      // a lost connection.
+    }
+  }
+
+  /// Throws with the server's message when the chart cannot be saved.
+  Future<void> saveChart(DashChart c) async {
+    final saved = DashChart.fromJson(
+        await ApiService.instance.saveDashboardChart(c.id, c.toJson()));
+    if (!mounted) return;
+    state = state.copyWith(
+      charts: c.id == null
+          ? [...state.charts, saved]
+          : [for (final x in state.charts) x.id == c.id ? saved : x],
+    );
+  }
+
+  Future<void> removeChart(DashChart c) async {
+    await ApiService.instance.deleteDashboardChart(c.id!);
+    if (!mounted) return;
+    state = state
+        .copyWith(charts: [for (final x in state.charts) if (x.id != c.id) x]);
+  }
 }
 
+/// autoDispose: one user's figures must not greet the next one to sign in.
 final dashboardProvider =
-    StateNotifierProvider<DashboardNotifier, DashboardState>((ref) {
-  return DashboardNotifier(ref);
-});
+    StateNotifierProvider.autoDispose<DashboardNotifier, DashboardState>(
+        (ref) => DashboardNotifier(ref));

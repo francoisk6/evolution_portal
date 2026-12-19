@@ -2061,39 +2061,55 @@ class ApiService {
     throw Exception(lastError?.toString() ?? 'Failed to export Excel file.');
   }
 
-  /// GET /api/account/dashboard/
-  ///
-  /// Returns a plain JSON object:
-  /// { meta, data: { ...top lists... } }
-  Future<Map<String, dynamic>> getDashboard({
-    String? dateFrom,
-    String? dateTo,
-    String? currency,
-    String? reportCurrency,
-    String? status,
-    int top = 10,
+  /// GET account/dashboard/overview/ -> { meta, options, data }: everything the
+  /// dashboard page draws, with the same period last year.
+  Future<Map<String, dynamic>> getDashboardOverview({
+    required String dateFrom,
+    required String dateTo,
+    required String chartTo,
+    required String reportCurrency,
+    String? group,
     int? userId,
-    String? userIds,
   }) async {
-    final safeTop = top < 1 ? 1 : (top > 50 ? 50 : top);
-    final qp = <String, String>{
-      if (dateFrom != null && dateFrom.isNotEmpty) 'date_from': dateFrom,
-      if (dateTo != null && dateTo.isNotEmpty) 'date_to': dateTo,
-      if (currency != null && currency.trim().isNotEmpty)
-        'currency': currency.trim().toUpperCase(),
-      if (reportCurrency != null && reportCurrency.trim().isNotEmpty)
-        'report_currency': reportCurrency.trim().toUpperCase(),
-      if (status != null && status.trim().isNotEmpty) 'status': status.trim(),
-      'top': '$safeTop',
+    final url = Uri.parse('${AppEnv.base}account/dashboard/overview/')
+        .replace(queryParameters: {
+      'date_from': dateFrom,
+      'date_to': dateTo,
+      'chart_to': chartTo,
+      'report_currency': reportCurrency,
+      if (group != null) 'group': group,
       if (userId != null) 'user_id': '$userId',
-      if (userIds != null && userIds.trim().isNotEmpty)
-        'user_ids': userIds.trim(),
-    };
-
-    final url = Uri.parse('${AppEnv.base}account/dashboard/')
-        .replace(queryParameters: qp);
+    });
     return _getJsonMap(url, auth: true);
   }
+
+  /// The signed-in user's saved dashboard charts.
+  Future<List<Map<String, dynamic>>> getDashboardCharts() async {
+    final m = await _getJsonMap(
+        Uri.parse('${AppEnv.base}account/dashboard/charts/'),
+        auth: true);
+    return [
+      for (final c in (m['charts'] as List?) ?? const [])
+        if (c is Map) c.cast<String, dynamic>()
+    ];
+  }
+
+  /// Adds a chart, or updates it when [id] is given.
+  Future<Map<String, dynamic>> saveDashboardChart(
+          int? id, Map<String, dynamic> body) =>
+      _sendJsonMap(
+        Uri.parse(
+            '${AppEnv.base}account/dashboard/charts/${id == null ? '' : '$id/'}'),
+        method: id == null ? 'POST' : 'PATCH',
+        auth: true,
+        body: body,
+      );
+
+  Future<void> deleteDashboardChart(int id) => _sendJsonMap(
+        Uri.parse('${AppEnv.base}account/dashboard/charts/$id/'),
+        method: 'DELETE',
+        auth: true,
+      );
 
   Future<Map<String, dynamic>> _sendJsonMap(
     Uri url, {
