@@ -2894,7 +2894,9 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
     }
 
     final brand = _brandLabel(data);
-    final sub = [data.brand.product, data.brand.sector]
+    // The sector is our provider: superusers only.
+    final showSector = ref.watch(sessionProvider).isSuperuser;
+    final sub = [data.brand.product, if (showSector) data.brand.sector]
         .map((e) => e.trim())
         .where((e) => e.isNotEmpty && e.toLowerCase() != brand.toLowerCase())
         .join(' · ');
