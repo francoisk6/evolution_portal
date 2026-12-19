@@ -181,13 +181,13 @@ class BottomNav extends ConsumerWidget {
 }
 
 /// V2 on wide screens: labelled side menu — Home, Activity (with a "N live"
-/// pill while orders are processing), Wallet, Profile, Refresh.
+/// pill while orders are processing), Wallet, Dashboard, Refresh.
 class SideNav extends ConsumerWidget {
   final String location;
   const SideNav({super.key, required this.location});
 
   static int? _sideIndexFor(String loc) {
-    if (loc.startsWith(R.accountProfile)) return 3;
+    if (loc.startsWith(R.accountMyDashboard)) return 3;
     return _indexFor(loc);
   }
 
@@ -201,7 +201,7 @@ class SideNav extends ConsumerWidget {
     void onSelect(int i) {
       switch (i) {
         case 3:
-          if (idx != 3) context.go(R.accountProfile);
+          if (idx != 3) context.go(R.accountMyDashboard);
           return;
         case 4:
           _onSelect(context, ref, 3, idx); // Refresh
@@ -251,9 +251,9 @@ class SideNav extends ConsumerWidget {
             label: label('Wallet'),
           ),
           NavigationRailDestination(
-            icon: const Icon(Icons.person_outline),
-            selectedIcon: const Icon(Icons.person),
-            label: label('Profile'),
+            icon: const Icon(Icons.space_dashboard_outlined),
+            selectedIcon: const Icon(Icons.space_dashboard),
+            label: label('Dashboard'),
           ),
           NavigationRailDestination(
             icon: const Icon(Icons.refresh_outlined),
