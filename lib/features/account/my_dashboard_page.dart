@@ -124,10 +124,7 @@ class _MyDashboardPageState extends ConsumerState<MyDashboardPage> {
   @override
   Widget build(BuildContext context) {
     ref.listen<CurrencyState>(currencyProvider, (prev, next) {
-      if (prev?.selectedId != next.selectedId &&
-          ref.read(dashboardProvider).filters.currency == null) {
-        _state.refresh();
-      }
+      if (prev?.selectedId != next.selectedId) _state.refresh();
     });
     // A failed refresh keeps the old figures on screen, so say it failed.
     ref.listen<DashboardState>(dashboardProvider, (prev, next) {
@@ -261,12 +258,6 @@ class _MyDashboardPageState extends ConsumerState<MyDashboardPage> {
         );
     final bold = s.text.copyWith(fontWeight: FontWeight.w600);
 
-    final currencies = {
-      for (final c in ref.watch(currencyProvider).all) c.code,
-      ref.watch(currencyProvider).selected.code,
-    };
-    final currency =
-        f.currency ?? ref.watch(currencyProvider).selected.code;
     final groups = d?.groupOptions ?? const <String>[];
     final dealers = d?.dealerOptions ?? const <DashOption>[];
 
@@ -398,15 +389,6 @@ class _MyDashboardPageState extends ConsumerState<MyDashboardPage> {
             ],
             onChanged: (x) => _state.setFilters(f.copyWith(dealerId: () => x)),
           ),
-        DashSelect<String>(
-          style: s,
-          tooltip: 'Currency',
-          value: currency,
-          options: [
-            for (final c in {...currencies, currency}) (c, c)
-          ],
-          onChanged: (c) => _state.setFilters(f.copyWith(currency: c)),
-        ),
       ],
     );
   }

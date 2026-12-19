@@ -17,9 +17,6 @@ class DashFilters {
   final String? group;
   final int? dealerId;
 
-  /// Null follows the currency selected in the app.
-  final String? currency;
-
   const DashFilters({
     this.period = DashPeriod.month,
     this.dayOffset = 0,
@@ -28,7 +25,6 @@ class DashFilters {
     this.customTo,
     this.group,
     this.dealerId,
-    this.currency,
   });
 
   DashFilters copyWith({
@@ -39,7 +35,6 @@ class DashFilters {
     DateTime? customTo,
     String? Function()? group,
     int? Function()? dealerId,
-    String? currency,
   }) =>
       DashFilters(
         period: period ?? this.period,
@@ -49,7 +44,6 @@ class DashFilters {
         customTo: customTo ?? this.customTo,
         group: group == null ? this.group : group(),
         dealerId: dealerId == null ? this.dealerId : dealerId(),
-        currency: currency ?? this.currency,
       );
 
   /// First day, last day, and the last day drawn on the main chart.
@@ -137,7 +131,7 @@ class DashboardNotifier extends StateNotifier<DashboardState> {
         dateFrom: _ymd(from),
         dateTo: _ymd(to),
         chartTo: _ymd(chartTo),
-        reportCurrency: f.currency ?? ref.read(currencyProvider).selected.code,
+        reportCurrency: ref.read(currencyProvider).selected.code,
         group: f.group,
         userId: f.dealerId,
       );
