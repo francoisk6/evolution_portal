@@ -45,6 +45,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   bool _loading = true;
   bool _busy = false;
   bool _sendingVerification = false;
+  bool _checkingVerified = false;
+  late final AppLifecycleListener _lifecycle;
   String? _error;
   Map<String, dynamic>? _me;
 
@@ -59,11 +61,14 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   @override
   void initState() {
     super.initState();
+    // The emailed link opens elsewhere, so check again on coming back.
+    _lifecycle = AppLifecycleListener(onResume: _refreshEmailVerified);
     _loadFromPrefs();
   }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _usernameCtl.dispose();
     _firstCtl.dispose();
     _lastCtl.dispose();
@@ -259,7 +264,10 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   /// edited are left alone.
   Future<void> _refreshEmailVerified() async {
     final cached = _me;
-    if (cached == null || _emailVerified(cached) == true) return;
+    if (_checkingVerified || cached == null || _emailVerified(cached) == true) {
+      return;
+    }
+    _checkingVerified = true;
     try {
       final verified = _emailVerified(await AuthService.instance.me());
       final me = _me;
@@ -273,6 +281,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       await prefs.setString('user_json', jsonEncode(updated));
     } catch (_) {
       // Best effort: the Refresh button still reports errors.
+    } finally {
+      _checkingVerified = false;
     }
   }
 
