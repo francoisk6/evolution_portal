@@ -357,10 +357,11 @@ class ApiService {
     await _saveToken(token);
   }
 
-  /// POST /api/auth/register/  { username, email, password, password2, first_name?, last_name? }
+  /// POST /api/auth/register/  { username, email, phone_number, password, password2, first_name?, last_name? }
   Future<Map<String, dynamic>> register({
     required String username,
     required String email,
+    required String phoneNumber,
     required String password,
     required String password2,
     String? firstName,
@@ -373,6 +374,7 @@ class ApiService {
       body: jsonEncode({
         'username': username,
         'email': email,
+        'phone_number': phoneNumber,
         'password': password,
         'password2': password2,
         'first_name': firstName ?? '',
@@ -463,6 +465,19 @@ class ApiService {
     }
     await _saveToken(newToken);
     return newToken;
+  }
+
+  /// POST /api/auth/verify-email/send/ → emails the verification link
+  Future<String> sendEmailVerification() async {
+    await _ensureTokenLoaded();
+    final url = Uri.parse('${_authBase}verify-email/send/');
+    final res = await http.post(url, headers: _jsonHeaders(auth: true));
+    final env = _envelope(res);
+    if (!env.ok) {
+      if (res.statusCode == 401) await logout();
+      _fail(env, 'Failed to send the email (HTTP ${env.status}).');
+    }
+    return env.message ?? 'Verification email sent.';
   }
 
   /// POST /api/auth/set-pin/  { pin: "1234" }  (null/empty to clear)

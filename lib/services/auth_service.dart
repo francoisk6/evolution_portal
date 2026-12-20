@@ -17,6 +17,7 @@ class AuthService {
   Future<Map<String, dynamic>> register({
     required String username,
     required String email,
+    required String phoneNumber,
     required String password,
     required String password2,
     String? firstName,
@@ -25,6 +26,7 @@ class AuthService {
       ApiService.instance.register(
         username: username,
         email: email,
+        phoneNumber: phoneNumber,
         password: password,
         password2: password2,
         firstName: firstName,

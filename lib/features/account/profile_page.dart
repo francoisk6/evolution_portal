@@ -18,6 +18,7 @@ import '../../utils/notify.dart';
 import '../../utils/pick_avatar.dart';
 import '../../widgets/grid_scroll_container.dart';
 import '../../widgets/page_action_bar.dart' show PageActions, PageAction;
+import '../../utils/phone_validator.dart';
 import 'app_preferences_section.dart';
 
 
@@ -43,6 +44,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 
   bool _loading = true;
   bool _busy = false;
+  bool _sendingVerification = false;
   String? _error;
   Map<String, dynamic>? _me;
 
@@ -119,6 +121,12 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         _profileMap(me)['phone_number'],
         me['phone_number'],
       ]);
+
+  /// Null when the server predates email verification: show nothing then.
+  bool? _emailVerified(Map<String, dynamic> me) {
+    final v = _profileMap(me)['email_verified'];
+    return v is bool ? v : null;
+  }
 
   String _bio(Map<String, dynamic> me) => _pickFirstNonEmpty([
         _profileMap(me)['bio'],
@@ -213,6 +221,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 
       if (me != null) {
         _applyControllersFromMe(me);
+        _refreshEmailVerified();
       } else {
         _refreshFromServer(silent: true);
       }
@@ -243,6 +252,28 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         ? (currencies.isNotEmpty ? currencies.first.code : null)
         : code;
     setState(() {});
+  }
+
+  /// The page opens from the cached profile, which goes stale when the user
+  /// verifies from the emailed link. Updates only that flag, so fields being
+  /// edited are left alone.
+  Future<void> _refreshEmailVerified() async {
+    final cached = _me;
+    if (cached == null || _emailVerified(cached) == true) return;
+    try {
+      final verified = _emailVerified(await AuthService.instance.me());
+      final me = _me;
+      if (!mounted || me == null || verified == null) return;
+      final updated = {
+        ...me,
+        'profile': {..._profileMap(me), 'email_verified': verified},
+      };
+      setState(() => _me = updated);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('user_json', jsonEncode(updated));
+    } catch (_) {
+      // Best effort: the Refresh button still reports errors.
+    }
   }
 
   Future<void> _refreshFromServer({bool silent = false}) async {
@@ -294,6 +325,30 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       return 'PIN must be exactly 4 digits.';
     }
     return null;
+  }
+
+  /// Users who never had a phone can still save other changes; once set, it
+  /// can't be cleared.
+  String? _phoneValidate(String? v) {
+    final me = _me;
+    if (me != null && (v ?? '').trim() == _phone(me)) return null;
+    return validatePhone(v);
+  }
+
+  Future<void> _sendVerification() async {
+    if (_sendingVerification) return;
+    setState(() => _sendingVerification = true);
+    try {
+      final message = await ApiService.instance.sendEmailVerification();
+      if (!mounted) return;
+      showSuccess(context, message);
+      _refreshEmailVerified(); // it may have been verified already
+    } catch (e) {
+      if (!mounted) return;
+      showCaughtError(context, e);
+    } finally {
+      if (mounted) setState(() => _sendingVerification = false);
+    }
   }
 
   Future<bool> _ensureCameraPermission() async {
@@ -731,6 +786,9 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                       firstCtl: _firstCtl,
                       lastCtl: _lastCtl,
                       emailCtl: _emailCtl,
+                      emailVerified: me == null ? null : _emailVerified(me),
+                      onVerifyEmail:
+                          _sendingVerification ? null : _sendVerification,
                       pinCtl: _pinCtl,
                       pinVisible: _pinVisible,
                       onTogglePinVisible: () => setState(() => _pinVisible = !_pinVisible),
@@ -749,6 +807,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                     final right = _ProfileRightColumn(
                       onChangePassword: _showChangePasswordDialog,
                       phoneCtl: _phoneCtl,
+                      phoneValidate: _phoneValidate,
                       bioCtl: _bioCtl,
                       catalogSort: _catalogSort,
                       onCatalogSortChanged: (v) =>
@@ -804,6 +863,8 @@ class _ProfileLeftColumn extends StatelessWidget {
   final TextEditingController firstCtl;
   final TextEditingController lastCtl;
   final TextEditingController emailCtl;
+  final bool? emailVerified;
+  final VoidCallback? onVerifyEmail;
   final TextEditingController pinCtl;
 
   final bool pinVisible;
@@ -826,6 +887,8 @@ class _ProfileLeftColumn extends StatelessWidget {
     required this.firstCtl,
     required this.lastCtl,
     required this.emailCtl,
+    required this.emailVerified,
+    required this.onVerifyEmail,
     required this.pinCtl,
     required this.pinVisible,
     required this.onTogglePinVisible,
@@ -919,6 +982,11 @@ class _ProfileLeftColumn extends StatelessWidget {
             return null;
           },
         ),
+        if (emailVerified != null)
+          _EmailVerifiedRow(
+            verified: emailVerified!,
+            onVerify: onVerifyEmail,
+          ),
         const SizedBox(height: 10),
         TextFormField(
           controller: pinCtl,
@@ -987,9 +1055,38 @@ class _ProfileLeftColumn extends StatelessWidget {
   }
 }
 
+class _EmailVerifiedRow extends StatelessWidget {
+  final bool verified;
+  final VoidCallback? onVerify;
+
+  const _EmailVerifiedRow({required this.verified, required this.onVerify});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final color = verified ? colors.success : colors.pending;
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 6,
+        children: [
+          Icon(verified ? Icons.verified : Icons.error_outline,
+              size: 16, color: color),
+          Text(verified ? 'Verified' : 'Not verified',
+              style: TextStyle(color: color)),
+          if (!verified)
+            TextButton(onPressed: onVerify, child: const Text('Verify email')),
+        ],
+      ),
+    );
+  }
+}
+
 class _ProfileRightColumn extends StatelessWidget {
   final VoidCallback onChangePassword;
   final TextEditingController phoneCtl;
+  final String? Function(String?) phoneValidate;
   final TextEditingController bioCtl;
   final String catalogSort;
   final ValueChanged<String?> onCatalogSortChanged;
@@ -1001,6 +1098,7 @@ class _ProfileRightColumn extends StatelessWidget {
   const _ProfileRightColumn({
     required this.onChangePassword,
     required this.phoneCtl,
+    required this.phoneValidate,
     required this.bioCtl,
     required this.catalogSort,
     required this.onCatalogSortChanged,
@@ -1029,6 +1127,7 @@ class _ProfileRightColumn extends StatelessWidget {
           controller: phoneCtl,
           keyboardType: TextInputType.phone,
           decoration: const InputDecoration(labelText: 'Mobile Phone', isDense: true),
+          validator: phoneValidate,
         ),
         const SizedBox(height: 10),
 

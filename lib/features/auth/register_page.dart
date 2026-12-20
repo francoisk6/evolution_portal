@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/app_theme.dart';
 import '../../state/session_provider.dart';
 import '../../services/auth_service.dart';
+import '../../utils/phone_validator.dart';
 
 class RegisterPage extends ConsumerStatefulWidget {
   const RegisterPage({super.key});
@@ -14,6 +15,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
   final _formKey = GlobalKey<FormState>();
   final _usernameCtl = TextEditingController();
   final _emailCtl = TextEditingController();
+  final _phoneCtl = TextEditingController();
   final _passCtl = TextEditingController();
   final _pass2Ctl = TextEditingController();
   final _firstCtl = TextEditingController();
@@ -26,6 +28,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
   void dispose() {
     _usernameCtl.dispose();
     _emailCtl.dispose();
+    _phoneCtl.dispose();
     _passCtl.dispose();
     _pass2Ctl.dispose();
     _firstCtl.dispose();
@@ -44,6 +47,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
       final data = await AuthService.instance.register(
         username: _usernameCtl.text.trim(),
         email: _emailCtl.text.trim(),
+        phoneNumber: _phoneCtl.text.trim(),
         password: _passCtl.text,
         password2: _pass2Ctl.text,
         firstName: _firstCtl.text.trim().isEmpty ? null : _firstCtl.text.trim(),
@@ -56,7 +60,8 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
         await AuthService.instance.logout();
         if (!mounted) return;
         setState(() => _notice =
-            'Account created. You can sign in once it is activated.');
+            'Account created. Check your inbox for a link to verify your email. '
+            'You can sign in once your account is activated.');
         return;
       }
       await ref.read(sessionProvider).afterLogin(data);
@@ -104,6 +109,13 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
               decoration: const InputDecoration(labelText: 'Email'),
               validator: (v) =>
                   (v == null || v.trim().isEmpty) ? 'Required' : null,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _phoneCtl,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(labelText: 'Mobile Phone'),
+              validator: validatePhone,
             ),
             const SizedBox(height: 12),
             TextFormField(
