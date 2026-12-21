@@ -17,7 +17,6 @@ import 'package:evolution_portal/utils/note_pretty.dart';
 import 'package:evolution_portal/utils/notify.dart';
 import '../../app/app_theme.dart';
 import '../../widgets/status_pill.dart';
-import '../../widgets/sales_chart.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/keep_alive_box.dart';
 import '../../widgets/skeleton.dart';
@@ -1544,8 +1543,6 @@ class _BalanceHistoryPageState extends ConsumerState<BalanceHistoryPage> {
                     selected: false, onTap: _openFilters),
               ]),
               const SizedBox(height: 10),
-              // Phones: no chart, the list comes first.
-              if (w >= 600) const SalesTrendCard(),
             ],
             if (!v2 && isCompact && isPortrait) ...[
               _BalanceFiltersSummary(
