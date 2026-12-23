@@ -14,12 +14,16 @@ import 'v2_chips.dart' show V2ChipOption;
 
 /// A phone held sideways: about 400 dp tall, too short for the app bar,
 /// balance strip, chips and bottom nav plus a list. Tablets (short side
-/// 600 dp or more) and desktop keep the normal layout.
+/// 600 dp or more) keep the normal layout. On desktop / desktop browsers
+/// only a small, short window counts (under 980 x 500 dp), so a full-width
+/// window made short by docked DevTools stays normal.
 bool isPhoneLandscape(BuildContext context) {
   final size = MediaQuery.sizeOf(context);
+  if (size.width <= size.height) return false;
   final mobile = defaultTargetPlatform == TargetPlatform.android ||
       defaultTargetPlatform == TargetPlatform.iOS;
-  return mobile && size.width > size.height && size.shortestSide < 600;
+  if (mobile) return size.shortestSide < 600;
+  return size.height < 500 && size.width < 980;
 }
 
 /// True while a page has asked AppScaffold to hide its chrome (app bar,
