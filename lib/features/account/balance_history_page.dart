@@ -21,6 +21,7 @@ import '../../widgets/empty_state.dart';
 import '../../widgets/keep_alive_box.dart';
 import '../../widgets/skeleton.dart';
 import '../../widgets/v2_chips.dart';
+import '../../widgets/compact_page_bar.dart';
 import '../../widgets/gutter_scrollbar.dart';
 import 'package:evolution_portal/widgets/page_action_bar.dart'
     show PageActions, PageAction, pageActions;
@@ -1519,11 +1520,15 @@ class _BalanceHistoryPageState extends ConsumerState<BalanceHistoryPage> {
     final useGrid = v2 ? (wideLayout && !_v2WideCards) : wideLayout;
     final f = state.filters;
     final quick = V2DateRange.match(f.from, f.to);
+    // Phone in landscape: one slim bar replaces the app chrome and the chips
+    // so the list gets the height (grid and card view alike). Grid view
+    // moves the totals behind a bar button; card view scrolls them away.
+    final compact = isPhoneLandscape(context);
 
     // Chips, chart and totals. Card view: they scroll away with the list so
     // the entries get the whole height (phones); grid view: fixed on top.
     final topBlock = <Widget>[
-            if (v2) ...[
+            if (v2 && !compact) ...[
               V2ChipRow(options: [
                 V2ChipOption('All',
                     selected: f.status == null,
@@ -1554,7 +1559,7 @@ class _BalanceHistoryPageState extends ConsumerState<BalanceHistoryPage> {
               ),
               const SizedBox(height: 12),
             ],
-            if (state.totals.isNotEmpty) ...[
+            if (state.totals.isNotEmpty && !(compact && useGrid)) ...[
               _BalanceTotalsHeader(
                 totals: state.totals,
                 fg: _fg,
@@ -1566,27 +1571,101 @@ class _BalanceHistoryPageState extends ConsumerState<BalanceHistoryPage> {
             ],
     ];
 
-    return PageActions(
-      top: true,
-      actions: [
-        if (v2 && wideLayout)
-          PageAction(
-            label: useGrid ? 'Card view' : 'Grid view',
-            icon: useGrid ? Icons.view_agenda_outlined : Icons.grid_on,
-            onTap: _toggleV2WideCards,
-          ),
+    final actions = <PageAction>[
+      if (v2 && wideLayout)
         PageAction(
-            label: 'Add Balance',
-            icon: Icons.add,
-            onTap: () => _onAddBalance()),
-        PageAction(
-          label: 'Filter',
-          icon: Icons.filter_list,
-          onTap: _openFilters,
+          label: useGrid ? 'Card view' : 'Grid view',
+          icon: useGrid ? Icons.view_agenda_outlined : Icons.grid_on,
+          onTap: _toggleV2WideCards,
         ),
-      ],
+      PageAction(
+          label: 'Add Balance',
+          icon: Icons.add,
+          onTap: () => _onAddBalance()),
+      PageAction(
+        label: 'Filter',
+        icon: Icons.filter_list,
+        onTap: _openFilters,
+      ),
+    ];
+
+    void showTotals() {
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (ctx) => SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: _BalanceTotalsHeader(
+              totals: state.totals,
+              fg: _fg,
+              fgSoft: _fgSoft,
+              expanded: true,
+              onToggle: () => Navigator.of(ctx).pop(),
+            ),
+          ),
+        ),
+      );
+    }
+
+    Widget compactBar() => CompactPageBar(
+          title: 'Balance',
+          menus: [
+            CompactBarMenu(
+              label: quick?.label ??
+                  (f.from != null ? 'Custom dates' : 'Dates'),
+              active: quick != null || f.from != null,
+              options: [
+                for (final r in V2DateRange.all)
+                  V2ChipOption(r.label,
+                      selected: quick == r,
+                      onTap: () => _applyBalanceFilters(
+                          f.copyWith(from: r.from, to: r.to))),
+                V2ChipOption('More filters…',
+                    selected: false, onTap: _openFilters),
+              ],
+            ),
+            CompactBarMenu(
+              label: f.status == null
+                  ? 'Paid & due'
+                  : (f.status == true ? 'Paid' : 'Due'),
+              active: f.status != null,
+              options: [
+                V2ChipOption('All',
+                    selected: f.status == null,
+                    onTap: () =>
+                        _applyBalanceFilters(f.copyWith(status: null))),
+                V2ChipOption('Paid',
+                    selected: f.status == true,
+                    onTap: () =>
+                        _applyBalanceFilters(f.copyWith(status: true))),
+                V2ChipOption('Due',
+                    selected: f.status == false,
+                    onTap: () =>
+                        _applyBalanceFilters(f.copyWith(status: false))),
+              ],
+            ),
+          ],
+          countLabel:
+              state.items.isEmpty ? null : '${state.items.length} rows',
+          actions: [
+            if (useGrid && state.totals.isNotEmpty)
+              PageAction(
+                  label: 'Totals', icon: Icons.functions, onTap: showTotals),
+            ...actions,
+          ],
+        );
+
+    return HideAppChrome(
+      hide: compact,
+      child: PageActions(
+      top: true,
+      actions: actions,
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: compact
+            ? const EdgeInsets.fromLTRB(8, 2, 8, 4)
+            : const EdgeInsets.all(12),
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
@@ -1596,6 +1675,7 @@ class _BalanceHistoryPageState extends ConsumerState<BalanceHistoryPage> {
             child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (compact) ...[compactBar(), const SizedBox(height: 4)],
             if (useGrid) ...topBlock,
             if (state.loading && state.items.isNotEmpty) ...[
               const LinearProgressIndicator(minHeight: 2),
@@ -1639,7 +1719,8 @@ class _BalanceHistoryPageState extends ConsumerState<BalanceHistoryPage> {
               ),
             ),
             if ((v2 ? !useGrid : (isCompact && isPortrait)) &&
-                state.items.isNotEmpty) ...[
+                state.items.isNotEmpty &&
+                !compact) ...[
               const SizedBox(height: 12),
               Align(
                 alignment: Alignment.centerRight,
@@ -1657,6 +1738,7 @@ class _BalanceHistoryPageState extends ConsumerState<BalanceHistoryPage> {
           ),
         ),
       ),
+    ),
     );
   }
 }

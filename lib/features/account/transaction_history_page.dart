@@ -26,6 +26,7 @@ import '../../utils/notify.dart';
 import '../../app/app_theme.dart';
 import '../../widgets/status_pill.dart';
 import '../../widgets/v2_chips.dart';
+import '../../widgets/compact_page_bar.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/keep_alive_box.dart';
 import '../../widgets/skeleton.dart';
@@ -1335,10 +1336,13 @@ class _TransactionHistoryPageState
     // V1 shows the summary header only in phone portrait; V2 card view always.
     final showSummaryHeader = v2 ? !useGrid : (isCompact && isPortrait);
     final quick = V2DateRange.match(st.filters.from, st.filters.to);
+    // Phone in landscape: one slim bar replaces the app chrome and the chips
+    // so the list gets the height (grid and card view alike).
+    final compact = isPhoneLandscape(context);
     // Chips and summary. Card view: they scroll away with the list so the
     // orders get the whole height (phones); grid view: fixed on top.
     final topBlock = <Widget>[
-            if (v2) ...[
+            if (v2 && !compact) ...[
               V2ChipRow(options: [
                 for (final r in V2DateRange.all)
                   V2ChipOption(r.label,
@@ -1389,25 +1393,86 @@ class _TransactionHistoryPageState
             ],
     ];
 
-    return PageActions(
-      top: true,
-      actions: [
-        if (v2 && wideLayout)
-          PageAction(
-            label: useGrid ? 'Card view' : 'Grid view',
-            icon: useGrid ? Icons.view_agenda_outlined : Icons.grid_on,
-            onTap: _toggleV2WideCards,
-          ),
+    final actions = <PageAction>[
+      if (v2 && wideLayout)
         PageAction(
-          label: _isExporting ? 'Exporting...' : 'Export Excel',
-          icon: Icons.file_download_outlined,
-          onTap: _isExporting ? () {} : _exportToExcel,
+          label: useGrid ? 'Card view' : 'Grid view',
+          icon: useGrid ? Icons.view_agenda_outlined : Icons.grid_on,
+          onTap: _toggleV2WideCards,
         ),
-        PageAction(
-            label: 'Filter', icon: Icons.filter_list, onTap: _openFilters),
-      ],
+      PageAction(
+        label: _isExporting ? 'Exporting...' : 'Export Excel',
+        icon: Icons.file_download_outlined,
+        onTap: _isExporting ? () {} : _exportToExcel,
+      ),
+      PageAction(
+          label: 'Filter', icon: Icons.filter_list, onTap: _openFilters),
+    ];
+
+    Widget compactBar() {
+      final f = st.filters;
+      final group = f.statusGroup;
+      final q = f.q?.trim() ?? '';
+      return CompactPageBar(
+        title: 'Activity',
+        menus: [
+          CompactBarMenu(
+            label: quick?.label ?? (f.from != null ? 'Custom dates' : 'Dates'),
+            active: quick != null || f.from != null,
+            options: [
+              for (final r in V2DateRange.all)
+                V2ChipOption(r.label,
+                    selected: quick == r, onTap: () => _applyQuickRange(r)),
+              V2ChipOption('More filters…',
+                  selected: false, onTap: _openFilters),
+            ],
+          ),
+          CompactBarMenu(
+            label: switch (group) {
+              'processing' => 'Processing',
+              'done' => 'Done',
+              'failed' => 'Failed',
+              _ => 'All statuses',
+            },
+            active: group != null,
+            options: [
+              V2ChipOption('All',
+                  selected: group == null,
+                  onTap: () => _applyStatusGroup(null)),
+              V2ChipOption('Processing',
+                  selected: group == 'processing',
+                  onTap: () => _applyStatusGroup('processing')),
+              V2ChipOption('Done',
+                  selected: group == 'done',
+                  onTap: () => _applyStatusGroup('done')),
+              V2ChipOption('Failed',
+                  selected: group == 'failed',
+                  onTap: () => _applyStatusGroup('failed')),
+            ],
+          ),
+        ],
+        chips: [
+          if (q.isNotEmpty)
+            V2ChipOption('“$q”  ✕', selected: true, onTap: () {
+              final n = ref.read(transactionHistoryProvider.notifier);
+              n.setFilters(f.copyWith(q: null));
+              n.refresh();
+            }),
+        ],
+        countLabel: st.items.isEmpty ? null : '${st.items.length} rows',
+        actions: actions,
+      );
+    }
+
+    return HideAppChrome(
+      hide: compact,
+      child: PageActions(
+      top: true,
+      actions: actions,
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: compact
+            ? const EdgeInsets.fromLTRB(8, 2, 8, 4)
+            : const EdgeInsets.all(12),
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
@@ -1417,6 +1482,7 @@ class _TransactionHistoryPageState
             child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (compact) ...[compactBar(), const SizedBox(height: 4)],
             if (useGrid) ...topBlock,
             if (st.isRefreshing && st.items.isNotEmpty) ...[
               const LinearProgressIndicator(minHeight: 2),
@@ -1465,7 +1531,7 @@ class _TransactionHistoryPageState
                       ),
               ),
             ),
-            if (showSummaryHeader && st.meta != null) ...[
+            if (showSummaryHeader && st.meta != null && !compact) ...[
               const SizedBox(height: 12),
               Align(
                 alignment: Alignment.centerRight,
@@ -1483,6 +1549,7 @@ class _TransactionHistoryPageState
           ),
         ),
       ),
+    ),
     );
   }
 }

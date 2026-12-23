@@ -12,6 +12,8 @@ import 'package:evolution_portal/widgets/page_nav.dart';
 import 'package:evolution_portal/widgets/page_action_bar.dart'
     show pageActions, pageTopActions, PageAction; // listen only
 import 'package:evolution_portal/widgets/bottom_nav.dart';
+import 'package:evolution_portal/widgets/compact_page_bar.dart'
+    show appChromeHidden; // listen only
 import 'package:evolution_portal/widgets/global_search.dart';
 import 'app_scroll_behavior.dart';
 import 'app_theme.dart';
@@ -867,49 +869,68 @@ class _AppScaffoldState extends ConsumerState<AppScaffold> {
           );
         }
 
-        return Stack(
-          children: [
-            // Shared background (ribbon + gradients)
-            const PageBackground(child: SizedBox.expand()),
-
-            //const FadeBackground(), // keep disabled if you want
-            Scaffold(
-              backgroundColor: Colors.transparent,
-              drawer: const LeftMenuDrawer(),
-              appBar: const PreferredSize(
-                preferredSize: Size.fromHeight(kToolbarHeight),
-                child: TopBar(),
+        // A page (history grid on a phone in landscape) can ask for the
+        // whole screen: no app bar, strip, navs or floating buttons. The
+        // page body stays in the same place in the tree so it keeps state.
+        return ValueListenableBuilder<bool>(
+          valueListenable: appChromeHidden,
+          builder: (context, hidden, _) {
+            final page = Expanded(
+              child: KeyedSubtree(
+                key: _scrollRootKey,
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: _onScrollNotification,
+                  child: widget.body,
+                ),
               ),
-              body: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (sideNav) SideNav(location: loc),
-                  Expanded(
-                    child: Column(
+            );
+            return Stack(
+              children: [
+                // Shared background (ribbon + gradients)
+                const PageBackground(child: SizedBox.expand()),
+
+                //const FadeBackground(), // keep disabled if you want
+                Scaffold(
+                  backgroundColor: Colors.transparent,
+                  drawer: const LeftMenuDrawer(),
+                  appBar: hidden
+                      ? null
+                      : const PreferredSize(
+                          preferredSize: Size.fromHeight(kToolbarHeight),
+                          child: TopBar(),
+                        ),
+                  body: SafeArea(
+                    top: hidden,
+                    bottom: false,
+                    left: hidden,
+                    right: hidden,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        buildNavStrip(),
-                        const SizedBox(height: 6),
+                        if (sideNav && !hidden) SideNav(location: loc),
                         Expanded(
-                          child: KeyedSubtree(
-                            key: _scrollRootKey,
-                            child: NotificationListener<ScrollNotification>(
-                              onNotification: _onScrollNotification,
-                              child: widget.body,
-                            ),
+                          child: Column(
+                            children: [
+                              if (!hidden) ...[
+                                buildNavStrip(),
+                                const SizedBox(height: 6),
+                              ],
+                              page,
+                            ],
                           ),
                         ),
                       ],
                     ),
                   ),
-                ],
-              ),
-              bottomNavigationBar:
-                  sideNav ? null : BottomNav(location: loc),
-            ),
+                  bottomNavigationBar:
+                      sideNav || hidden ? null : BottomNav(location: loc),
+                ),
 
-            // Scroll-to-top icon (only appears once there is vertical scroll).
-            _buildFabStack(context, loc),
-          ],
+                // Scroll-to-top icon (only appears once there is vertical scroll).
+                if (!hidden) _buildFabStack(context, loc),
+              ],
+            );
+          },
         );
       },
     );
