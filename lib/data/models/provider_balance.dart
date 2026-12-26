@@ -53,10 +53,16 @@ class ProviderInfo {
 
 class ProviderCheckResult {
   final DateTime? at;
+
+  /// The day the check reports on: the nightly run is for the day before.
+  final DateTime? day;
+  final bool automatic;
   final String sheet, status;
   final String? provider, difference;
   ProviderCheckResult.fromJson(Json j)
       : at = DateTime.tryParse('${j['checked_at']}')?.toLocal(),
+        day = DateTime.tryParse('${j['for_date']}'),
+        automatic = j['automatic'] == true,
         sheet = '${j['sheet_balance']}',
         status = '${j['status']}',
         provider = j['provider_balance'] as String?,

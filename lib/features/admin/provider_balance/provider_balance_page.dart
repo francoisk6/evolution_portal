@@ -460,6 +460,11 @@ class _ProviderBalancePageState extends ConsumerState<ProviderBalancePage> {
   static String _time(DateTime? t) =>
       t == null ? '' : DateFormat('d MMM, HH:mm').format(t);
 
+  /// A nightly check shows the day it closes; a manual one shows when it ran.
+  static String _checkDay(ProviderCheckResult c) => c.automatic && c.day != null
+      ? DateFormat('d MMM').format(c.day!)
+      : _time(c.at);
+
   (String, Color) _checkText(ProviderCheckResult c) {
     final colors = AppColors.of(context);
     if (c.unreadable) return ('Could not read', colors.pending);
@@ -500,8 +505,9 @@ class _ProviderBalancePageState extends ConsumerState<ProviderBalancePage> {
           ),
           const SizedBox(height: 4),
           Text(
-            '${check == null ? '' : 'Checked ${_time(check.at)}, sheet was ${check.sheet}. '}'
-            'Runs every day at 15:00 Beirut time.',
+            '${check == null ? '' : '${check.automatic ? 'For ${_checkDay(check)}, checked' : 'Checked'} '
+                    '${_time(check.at)}, sheet was ${check.sheet}. '}'
+            'Runs every night at 03:00 Beirut time, for the day before.',
             style: TextStyle(fontSize: 13, color: colors.muted),
           ),
         ]),
@@ -598,7 +604,7 @@ class _ProviderBalancePageState extends ConsumerState<ProviderBalancePage> {
             child: Row(children: [
               Expanded(
                   child:
-                      Text(_time(c.at), style: const TextStyle(fontSize: 13))),
+                      Text(_checkDay(c), style: const TextStyle(fontSize: 13))),
               Text(_checkText(c).$1,
                   style: TextStyle(
                       fontSize: 13,
