@@ -22,6 +22,7 @@ class R {
   static const String adminDealerPricingGroups = '/admin/dealer-pricing-groups';
   static const String adminPrepaidStock = '/admin/prepaid-stock';
   static const String adminTerranetStock = '/admin/terranet-stock';
+  static const String adminProviderBalance = '/admin/provider-balance';
   static const String adminWorkspaceOps = '/admin/workspace-ops';
   static const String adminWorkspaceTransactionCleanup =
       '/admin/workspace-transaction-cleanup';

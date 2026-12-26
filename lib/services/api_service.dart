@@ -2205,6 +2205,50 @@ class ApiService {
     return parsed;
   }
 
+  // ───────────────── PROVIDER BALANCE (main superusers) ─────────────────
+
+  Uri _providerBalanceUrl(String path, [Map<String, String>? query]) =>
+      Uri.parse('${AppEnv.base}provider-balance/$path/')
+          .replace(queryParameters: query);
+
+  Future<Map<String, dynamic>> getProviderBalance(String path,
+          [Map<String, String>? query]) =>
+      _sendJsonMap(_providerBalanceUrl(path, query),
+          method: 'GET', auth: true);
+
+  /// The live check waits on the provider, so it gets a longer deadline.
+  Future<Map<String, dynamic>> postProviderBalance(
+          String path, Map<String, dynamic> body) =>
+      _sendJsonMap(_providerBalanceUrl(path),
+          method: 'POST',
+          auth: true,
+          body: body,
+          timeout: const Duration(seconds: 150));
+
+  /// Uploads the workbook. Nothing is stored unless [save] is true.
+  Future<Map<String, dynamic>> importProviderBalance({
+    required int provider,
+    required List<int> bytes,
+    required String filename,
+    String? tab,
+    bool save = false,
+  }) async {
+    await _ensureTokenLoaded();
+    final req = http.MultipartRequest('POST', _providerBalanceUrl('import'))
+      ..headers.addAll(_jsonHeaders(auth: true, includeContentType: false))
+      ..fields['provider'] = '$provider'
+      ..files.add(
+          http.MultipartFile.fromBytes('file', bytes, filename: filename));
+    if (tab != null) req.fields['sheet'] = tab;
+    if (save) req.fields['save'] = 'true';
+    final env = _envelope(await http.Response.fromStream(await req.send()));
+    if (!env.ok) {
+      if (env.status == 401) await logout();
+      _fail(env, 'Import failed (HTTP ${env.status}).');
+    }
+    return env.body ?? const <String, dynamic>{};
+  }
+
   // ───────────────── WORKSPACE OPS ─────────────────
 
   Future<Map<String, dynamic>> getWorkspaceStatus() {

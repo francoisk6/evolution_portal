@@ -4,11 +4,17 @@ import 'dart:convert';
 // ignore: avoid_web_libraries_in_flutter
 import 'dart:html' as html;
 
-Future<({List<int> bytes, String filename})?> pickCsvFile() async {
+Future<({List<int> bytes, String filename})?> pickCsvFile() =>
+    _pickFile('.csv,text/csv,text/plain');
+
+Future<({List<int> bytes, String filename})?> pickXlsxFile() => _pickFile(
+    '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+
+Future<({List<int> bytes, String filename})?> _pickFile(String accept) async {
   final completer = Completer<({List<int> bytes, String filename})?>();
 
   final input = html.FileUploadInputElement()
-    ..accept = '.csv,text/csv,text/plain'
+    ..accept = accept
     ..style.display = 'none';
 
   html.document.body?.append(input);

@@ -150,6 +150,17 @@ class LeftMenuDrawer extends ConsumerWidget {
                               Navigator.pop(context);
                             },
                           ),
+                        if (showMainSuperuserTools)
+                          ListTile(
+                            leading: const Icon(
+                                Icons.account_balance_wallet_outlined),
+                            title: const Text('Provider balance'),
+                            selected: isRoute(R.adminProviderBalance),
+                            onTap: () {
+                              context.go(R.adminProviderBalance);
+                              Navigator.pop(context);
+                            },
+                          ),
                         ListTile(
                           leading: const Icon(Icons.hub_outlined),
                           title: const Text('Workspace Ops'),

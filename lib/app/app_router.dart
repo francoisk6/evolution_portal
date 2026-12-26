@@ -20,6 +20,7 @@ import '../features/admin/prepaid_stock_page.dart';
 import '../features/admin/input_rule_restrict_page.dart';
 import '../features/admin/pricing_groups/pricing_groups_page.dart';
 import '../features/admin/pricing_groups/dealer_pricing_groups_page.dart';
+import '../features/admin/provider_balance/provider_balance_page.dart';
 import '../features/admin/terranet_stock_page.dart';
 import '../features/admin/workspace_ops_page.dart';
 import '../features/admin/workspace_transaction_cleanup_page.dart';
@@ -142,6 +143,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
               path: R.adminTerranetStock,
               builder: (c, s) => const TerranetStockPage()),
+          GoRoute(
+              path: R.adminProviderBalance,
+              builder: (c, s) => const ProviderBalancePage()),
           GoRoute(
               path: R.adminWorkspaceOps,
               builder: (c, s) => const WorkspaceOpsPage()),
